@@ -81,6 +81,16 @@ const STATUS_PARAM = { effective_status: JSON.stringify(ALL_STATUSES) };
 const seenActions = new Set();
 const act = (arr, type) => Number(arr?.find((a) => a.action_type === type)?.value || 0);
 const firstOf = (arr, types) => { for (const t of types) { const v = act(arr, t); if (v) return v; } return 0; };
+// Подписки: сначала типы из config.json, иначе — любые типы действий со словом follow (кроме отписок)
+const FOLLOW_RE = /follow/i, UNFOLLOW_RE = /unfollow/i;
+const followTypes = new Set();
+const follows = (arr) => {
+  const v = firstOf(arr, cfg.meta.followActions);
+  if (v) { cfg.meta.followActions.forEach((t) => act(arr, t) && followTypes.add(t)); return v; }
+  let sum = 0;
+  for (const a of arr || []) if (FOLLOW_RE.test(a.action_type) && !UNFOLLOW_RE.test(a.action_type)) { sum += Number(a.value || 0); followTypes.add(a.action_type); }
+  return sum;
+};
 const metrics = (r) => {
   (r.actions || []).forEach((a) => seenActions.add(a.action_type));
   return [
@@ -91,7 +101,7 @@ const metrics = (r) => {
     act(r.actions, cfg.meta.conversationAction),
     act(r.actions, cfg.meta.replyAction),
     firstOf(r.actions, cfg.meta.leadActions),
-    firstOf(r.actions, cfg.meta.followActions),
+    follows(r.actions),
   ];
 };
 const FIELDS = 'campaign_id,adset_id,ad_id,spend,impressions,clicks,inline_link_clicks,actions';
@@ -258,6 +268,9 @@ const campaigns = Object.fromEntries(campIds.map((id) => [id, {
   b: budget(campsRaw[id]),
 }]));
 
+console.log(followTypes.size
+  ? `👥 Подписчики: считаются по ${[...followTypes].join(', ')}`
+  : '👥 Подписчики: Meta API не отдаёт подписки для этого кабинета — пункт скрыт в дашборде');
 console.log('🔎 Типы действий в кабинете (для настройки config.json → meta):');
 console.log('   ' + [...seenActions].sort().join('\n   '));
 
@@ -265,5 +278,6 @@ await writeJson('meta.json', {
   account: { id: ACC, name: account.name, currency: account.currency, timezone: tz },
   range: { since, until },
   rows, demo, ads, adsets, campaigns,
+  follows: followTypes.size > 0,
 });
 console.log(`✅ Meta: ${rows.length} строк, ${adIds.length} объявлений, ${adsetIds.length} ад-сетов, ${campIds.length} кампаний`);

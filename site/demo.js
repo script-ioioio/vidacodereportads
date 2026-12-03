@@ -87,6 +87,6 @@ window.demoData = function () {
   return {
     v: 1, generatedAt: new Date().toISOString(),
     account: { id: 'act_000000', name: 'VidaCode · демо', currency: 'USD', timezone: 'Europe/Madrid' },
-    range: { since, until }, goals, campaigns, adsets, ads, rows, demo, kommo: { enabled: true, leads },
+    range: { since, until }, follows: false, goals, campaigns, adsets, ads, rows, demo, kommo: { enabled: true, leads },
   };
 };

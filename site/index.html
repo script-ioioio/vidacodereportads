@@ -135,9 +135,20 @@ section.block { margin-bottom: 56px; }
 .bd-table tbody tr { cursor: pointer; }
 .bd-table tbody tr:hover td { background: var(--surface-2); }
 .bd-table tfoot td { font-weight: 600; border-bottom: 0; }
-.bd-name { display: flex; align-items: center; gap: 10px; min-width: 220px; }
+.bd-name { display: flex; align-items: center; gap: 10px; max-width: 260px; }
+.bd-name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bd-table th, .bd-table td { padding: 10px 8px; }
+.bd-table td.dimc, .bd-table th.dimc { text-align: left; position: sticky; left: 0; background: var(--surface); z-index: 1; }
+.bd-table tbody tr:hover td.dimc { background: var(--surface-2); }
+.tbl-scroll { position: relative; overflow-x: auto; scrollbar-width: thin; }
+.tbl-scroll.more-right { box-shadow: inset -24px 0 18px -18px rgba(21,39,49,.25); }
+.colpick { position: relative; }
+.colpick .pop { left: auto; right: 0; width: 280px; max-height: 420px; overflow: auto; padding: 10px; }
+.colpick label { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; cursor: pointer; font-size: 13px; }
+.colpick label:hover { background: var(--surface-2); }
+.colpick .acts { display: flex; gap: 6px; padding: 6px 8px 2px; border-top: 1px solid var(--line); margin-top: 6px; }
 .bd-name b { font-weight: 500; }
-.share { width: 120px; height: 6px; border-radius: 99px; background: var(--surface-3); overflow: hidden; display: inline-block; vertical-align: middle; }
+.share { width: 64px; height: 6px; border-radius: 99px; background: var(--surface-3); overflow: hidden; display: inline-block; vertical-align: middle; }
 .share > i { display: block; height: 100%; background: var(--s1); border-radius: 99px; }
 .tbl-scroll { overflow-x: auto; }
 
@@ -282,6 +293,9 @@ section.block { margin-bottom: 56px; }
           <span class="ctl-label">и</span>
           <select class="sel" id="dimSel2" aria-label="Второй разрез"></select>
           <div class="sp"></div>
+          <div class="colpick"><button class="btn sm" id="colBtn" type="button">Колонки ▾</button><div class="pop hidden" id="colPop"></div></div>
+        </div>
+        <div class="card-hd" style="padding-top:6px">
           <span class="note" style="margin:0" id="dimNote"></span>
         </div>
         <div class="card-bd"><div class="tbl-scroll"><table class="bd-table" id="dimTbl"><thead></thead><tbody></tbody><tfoot></tfoot></table></div></div>
@@ -627,7 +641,7 @@ function drawChart(el, { dates, series, type, fmtY, fmtV }) {
 function kpiList() {
   const k = ['spend', 'impr', 'cpm', 'link', 'ctr', 'cpc', 'conv', 'cpconv', 'lead', 'cplead', 'fol', 'cpfol'];
   if (HAS_K()) k.push('kl', 'cpkl', 'kq', 'kw', 'cpkw', 'kr');
-  return k;
+  return k.filter((x) => MET[x]);
 }
 function renderKpis(cur, prev) {
   const box = $('#kpis'); box.textContent = '';
@@ -645,10 +659,30 @@ function renderKpis(cur, prev) {
   });
 }
 
+const DEFAULT_COLS = ['spend', 'impr', 'cpm', 'link', 'ctr', 'cpc', 'conv', 'cpconv', 'lead', 'cplead', 'fol', 'kl', 'cpkl', 'kw', 'cpkw'];
+let COLS = (() => { try { const v = JSON.parse(localStorage.getItem('dim_cols')); if (Array.isArray(v) && v.length) return v; } catch {} return DEFAULT_COLS; })();
+const saveCols = () => { try { localStorage.setItem('dim_cols', JSON.stringify(COLS)); } catch {} };
 function dimCols(crm) {
-  const c = ['spend', 'conv', 'cpconv', 'lead', 'cplead', 'link', 'ctr', 'cpm', 'fol'];
-  if (crm) c.push('kl', 'cpkl', 'kw');
-  return c;
+  return Object.keys(MET).filter((k) => COLS.includes(k) && (!MET[k].crm || crm));
+}
+function renderColPop() {
+  const pop = $('#colPop'); pop.textContent = '';
+  for (const [k, m] of Object.entries(MET)) {
+    if (!m || (m.crm && !HAS_K())) continue;
+    const cb = h('input', { type: 'checkbox', checked: COLS.includes(k) ? '' : null });
+    cb.addEventListener('change', () => { COLS = cb.checked ? [...COLS, k] : COLS.filter((x) => x !== k); if (!COLS.length) COLS = ['spend']; saveCols(); renderDim(LAST); });
+    pop.append(h('label', {}, cb, m.l));
+  }
+  pop.append(h('div', { class: 'acts' },
+    h('button', { class: 'btn sm', type: 'button', text: 'По умолчанию', onclick: () => { COLS = DEFAULT_COLS; saveCols(); renderColPop(); renderDim(LAST); } }),
+    h('button', { class: 'btn sm', type: 'button', text: 'Все', onclick: () => { COLS = Object.keys(MET); saveCols(); renderColPop(); renderDim(LAST); } })));
+}
+$('#colBtn').addEventListener('click', (e) => { e.stopPropagation(); renderColPop(); $('#colPop').classList.toggle('hidden'); });
+$('#colPop').addEventListener('click', (e) => e.stopPropagation());
+document.addEventListener('click', () => $('#colPop').classList.add('hidden'));
+function scrollHint() {
+  const w = $('#dimTbl').parentElement;
+  w.classList.toggle('more-right', w.scrollWidth - w.clientWidth - w.scrollLeft > 4);
 }
 function renderDim(r) {
   const dims = [S.d1, S.d2 !== 'none' ? S.d2 : null].filter(Boolean);
@@ -664,11 +698,12 @@ function renderDim(r) {
   thead.textContent = tbody.textContent = tfoot.textContent = '';
   const th = (key, label) => h('th', { class: S.dimSort.k === key ? 'on' : '', text: label + (S.dimSort.k === key ? (d > 0 ? ' ↑' : ' ↓') : ''),
     onclick: () => { S.dimSort = { k: key, d: S.dimSort.k === key ? -S.dimSort.d : key === 'name' ? 1 : -1 }; renderDim(r); } });
-  thead.append(h('tr', {}, th('name', DIM[dims[0]].l), dims[1] ? h('th', { style: 'text-align:left', text: DIM[dims[1]].l }) : null,
+  const th0 = th('name', DIM[dims[0]].l); th0.classList.add('dimc');
+  thead.append(h('tr', {}, th0, dims[1] ? h('th', { style: 'text-align:left', text: DIM[dims[1]].l }) : null,
     h('th', { text: 'Доля расхода' }), cols.map((c) => th(c, MET[c].l))));
   for (const row of rows) {
     const bar = h('div', { class: 'share' }, h('i', { style: `width:${(row.m.spend / totSpend) * 100}%` }));
-    const tr = h('tr', {}, h('td', {}, h('div', { class: 'bd-name' }, h('b', { text: row.parts[0] }))),
+    const tr = h('tr', {}, h('td', { class: 'dimc' }, h('div', { class: 'bd-name' }, h('b', { text: row.parts[0], title: row.parts[0] }))),
       dims[1] ? h('td', { style: 'text-align:left', text: row.parts[1] }) : null,
       h('td', {}, h('span', { class: 'num', style: 'margin-right:10px;color:var(--text-2)', text: fmt.pct(row.m.spend / totSpend) }), bar),
       cols.map((c) => h('td', { class: 'num', text: MET[c].f()(val(row.m, c)) })));
@@ -678,8 +713,9 @@ function renderDim(r) {
   const span = cols.length + dims.length + 1;
   if (!ag.ok) tbody.append(h('tr', {}, h('td', { colspan: span, style: 'text-align:left;color:var(--text-3)', text: 'Нет демографических данных — обновите выгрузку (запустите workflow).' })));
   else if (!rows.length) tbody.append(h('tr', {}, h('td', { colspan: span, style: 'text-align:left;color:var(--text-3)', text: 'Нет данных за выбранный период' })));
-  tfoot.append(h('tr', {}, h('td', { text: 'Итого' }), dims[1] ? h('td') : null, h('td'), cols.map((c) => h('td', { class: 'num', text: MET[c].f()(val(tot, c)) }))));
-  $('#dimNote').textContent = ag.src !== 'rows' ? 'Демографию Meta отдаёт без привязки к сделкам — колонки CRM скрыты.' : 'нажмите на строку, чтобы отфильтровать дашборд';
+  tfoot.append(h('tr', {}, h('td', { class: 'dimc', text: 'Итого' }), dims[1] ? h('td') : null, h('td'), cols.map((c) => h('td', { class: 'num', text: MET[c].f()(val(tot, c)) }))));
+  requestAnimationFrame(scrollHint);
+  $('#dimNote').textContent = ag.src !== 'rows' ? 'Демографию Meta отдаёт без привязки к сделкам, поэтому колонки CRM скрыты. Таблица листается вправо.' : 'Нажмите на строку, чтобы отфильтровать дашборд. Таблица листается вправо, лишние колонки можно скрыть кнопкой «Колонки».';
 }
 function pickDimRow(dims, parts) {
   let changed = false;
@@ -859,7 +895,7 @@ function openModal(id, m) {
   const keys = ['spend', 'impr', 'cpm', 'clicks', 'link', 'ctr', 'cpc'];
   if (m.conv || goalR === 'conv') keys.push('conv', 'cpconv');
   if (m.lead || goalR === 'lead') keys.push('lead', 'cplead');
-  keys.push('fol');
+  if (MET.fol) keys.push('fol');
   if (HAS_K()) keys.push('kl', 'kw');
   const tiles = h('div', { class: 'tiles' }, keys.map((k) => h('div', { class: 'tile' }, h('span', { text: MET[k].l }), h('b', { class: 'num', text: MET[k].f()(val(m, k)) }))));
   const accNum = String(D.account.id).replace('act_', '');
@@ -941,6 +977,8 @@ function update() {
 function fillSelect(sel, items, cur) { sel.textContent = ''; for (const [v, l] of items) sel.append(h('option', { value: v, text: l, selected: v === cur ? '' : null })); sel.value = cur; }
 
 function initDash() {
+  // Подписчики: если Meta их не отдаёт — убираем отовсюду
+  if (!(D.follows ?? false)) { delete MET.fol; delete MET.cpfol; }
   CUR = D.account.currency || 'EUR';
   $('#updated').textContent = `${D.account.name}\nОбновлено ${new Date(D.generatedAt).toLocaleString('ru-RU', { dateStyle: 'medium', timeStyle: 'short' })}`;
   $('#updated').style.whiteSpace = 'pre-line';
@@ -982,7 +1020,8 @@ $('#themeBtn').onclick = () => {
   const t = dark ? 'light' : 'dark'; applyTheme(t); store.set('theme', t, true); if (LAST) renderCharts(LAST);
 };
 $('#logoutBtn').onclick = () => { store.del('dash_pw'); location.href = location.pathname; };
-let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => LAST && renderCharts(LAST), 150); });
+let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (LAST) { renderCharts(LAST); scrollHint(); } }, 150); });
+$('#dimTbl').parentElement.addEventListener('scroll', scrollHint);
 
 let ENC = null;
 async function openDash(pw, remember) {
