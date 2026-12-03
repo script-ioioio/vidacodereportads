@@ -50,14 +50,32 @@ async function paged(u) {
   return out;
 }
 
-async function byIds(ids, fields, extra = {}) {
+// Справочники: сначала списком через рёбра кабинета (/ads, /adsets, /campaigns, /adcreatives),
+// затем недостающие объекты (удалённые и т. п.) — по одному. Параметр ?ids= в API v26+ отключён.
+async function fromEdge(edge, fields, need, extra = {}) {
   const out = {};
-  for (let i = 0; i < ids.length; i += 50) {
-    const b = await graph(url('', { ids: ids.slice(i, i + 50).join(','), fields, ...extra }));
-    Object.assign(out, b);
+  const want = new Set(need);
+  try {
+    const list = await paged(url(`${ACC}/${edge}`, { fields: `id,${fields}`, limit: '200', ...extra }));
+    for (const o of list) if (want.has(o.id)) out[o.id] = o;
+  } catch (e) {
+    console.warn(`⚠️ ${edge}: ${e.message} — догружаю по одному`);
   }
+  const missing = need.filter((id) => !out[id]);
+  for (const id of missing.slice(0, 300)) {
+    try {
+      const { thumbnail_width, thumbnail_height } = extra;
+      const p = { fields };
+      if (thumbnail_width) Object.assign(p, { thumbnail_width, thumbnail_height });
+      out[id] = await graph(url(id, p));
+    } catch (e) {
+      console.warn(`   ${edge} ${id}: ${e.message}`);
+    }
+  }
+  if (missing.length) console.log(`  ${edge}: ${need.length - missing.length} списком, ${Math.min(missing.length, 300)} по одному`);
   return out;
 }
+const STATUS_PARAM = { effective_status: JSON.stringify(ALL_STATUSES) };
 
 // --- метрики из actions
 const seenActions = new Set();
@@ -132,14 +150,14 @@ const adIds = Object.keys(idMap);
 const adsetIds = [...new Set(Object.values(idMap).map((m) => m.adset))];
 const campIds = [...new Set(Object.values(idMap).map((m) => m.campaign))];
 
-const adsRaw = await byIds(adIds, 'name,effective_status,creative{id}');
+const adsRaw = await fromEdge('ads', 'name,effective_status,creative{id}', adIds, STATUS_PARAM);
 const creativeIds = [...new Set(Object.values(adsRaw).map((a) => a.creative?.id).filter(Boolean))];
-const crRaw = await byIds(creativeIds,
+const crRaw = await fromEdge('adcreatives',
   'object_type,thumbnail_url,image_url,title,body,video_id,call_to_action_type,object_story_spec,asset_feed_spec',
-  { thumbnail_width: '600', thumbnail_height: '600' });
-const adsetsRaw = await byIds(adsetIds,
-  'name,effective_status,targeting,optimization_goal,destination_type,daily_budget,lifetime_budget');
-const campsRaw = await byIds(campIds, 'name,effective_status,objective,daily_budget,lifetime_budget');
+  creativeIds, { thumbnail_width: '600', thumbnail_height: '600' });
+const adsetsRaw = await fromEdge('adsets',
+  'name,effective_status,targeting,optimization_goal,destination_type,daily_budget,lifetime_budget', adsetIds, STATUS_PARAM);
+const campsRaw = await fromEdge('campaigns', 'name,effective_status,objective,daily_budget,lifetime_budget', campIds, STATUS_PARAM);
 
 const textOf = (c) => {
   const s = c.object_story_spec || {};
