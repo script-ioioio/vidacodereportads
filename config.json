@@ -1,0 +1,42 @@
+{
+  "days": 90,
+  "timezone": "Europe/Madrid",
+  "meta": {
+    "apiVersion": "v23.0",
+    "conversationAction": "onsite_conversion.messaging_conversation_started_7d",
+    "replyAction": "onsite_conversion.messaging_first_reply",
+    "leadActions": ["onsite_conversion.lead_grouped", "lead", "offsite_conversion.fb_pixel_lead"],
+    "followActions": ["onsite_conversion.follow", "follow", "like"]
+  },
+  "naming": {
+    "separator": "|",
+    "noService": "Без услуги",
+    "ignore": ["^\\d{1,4}$", "^TEST\\b", "\\$.*/\\s*DAY", "^\\d{1,2}\\.\\d{1,2}\\.\\d{2,4}$"],
+    "platform": "(INSTAGRAM|\\bFB\\b|FACEBOOK|MESSENGER|AUDIENCE NETWORK|THREADS)",
+    "budgetType": "^(CBO|ABO|ASC|ADVANTAGE\\+?)$",
+    "device": "(ANDROID|\\bIOS\\b|IPHONE|DEVI[CS]E|MOBILE|DESKTOP)",
+    "goals": [
+      { "key": "MESSAGE", "label": "Переписки", "pattern": "^(MESSAGE|MESSAGES|WHATSAPP|WA)$", "result": "conv" },
+      { "key": "LEADS", "label": "Лид-форма", "pattern": "^LEAD", "result": "lead" },
+      { "key": "TRAFFIC", "label": "Трафик", "pattern": "^TRAFFIC", "result": "link" },
+      { "key": "FOLLOWERS", "label": "Подписчики", "pattern": "^(FOLLOW|SUBSCRIB)", "result": "fol" },
+      { "key": "ENGAGEMENT", "label": "Вовлечённость", "pattern": "^ENGAGE", "result": "clicks" },
+      { "key": "AWARENESS", "label": "Охват", "pattern": "^(AWARENESS|REACH)", "result": "impr" },
+      { "key": "SALES", "label": "Продажи", "pattern": "^(SALES|CONVERSIONS?|PURCHASE)", "result": "lead" }
+    ],
+    "objectiveFallback": {
+      "OUTCOME_TRAFFIC": "TRAFFIC", "LINK_CLICKS": "TRAFFIC",
+      "OUTCOME_LEADS": "LEADS", "LEAD_GENERATION": "LEADS",
+      "MESSAGES": "MESSAGE", "OUTCOME_ENGAGEMENT": "ENGAGEMENT",
+      "OUTCOME_AWARENESS": "AWARENESS", "REACH": "AWARENESS",
+      "OUTCOME_SALES": "SALES", "CONVERSIONS": "SALES"
+    }
+  },
+  "kommo": {
+    "pipelineIds": [],
+    "attributionFields": ["ad_id", "utm_content", "utm_term", "utm_campaign"],
+    "qualifiedStatusIds": [],
+    "wonStatusIds": [142],
+    "lostStatusIds": [143]
+  }
+}

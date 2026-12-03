@@ -1,0 +1,229 @@
+// Выгружает Meta Ads (Insights API):
+//  • статистику по объявлениям с разбивкой по дням;
+//  • демографию (пол, возраст, устройство, плейсмент) по кампаниям и дням;
+//  • справочники кампаний, ад-сетов (с настройками аудитории) и креативов (превью 600px, тексты).
+import { loadConfig, writeJson, sleep, dateInTz, addDays, requireEnv } from './lib.mjs';
+
+requireEnv('META_ACCESS_TOKEN', 'META_AD_ACCOUNT_ID');
+const cfg = await loadConfig();
+const TOKEN = process.env.META_ACCESS_TOKEN;
+const ACC = process.env.META_AD_ACCOUNT_ID.startsWith('act_')
+  ? process.env.META_AD_ACCOUNT_ID
+  : `act_${process.env.META_AD_ACCOUNT_ID}`;
+const BASE = `https://graph.facebook.com/${process.env.META_API_VERSION || cfg.meta.apiVersion}`;
+
+const ALL_STATUSES = [
+  'ACTIVE', 'PAUSED', 'DELETED', 'PENDING_REVIEW', 'DISAPPROVED', 'PREAPPROVED',
+  'PENDING_BILLING_INFO', 'CAMPAIGN_PAUSED', 'ARCHIVED', 'ADSET_PAUSED', 'IN_PROCESS', 'WITH_ISSUES',
+];
+
+const url = (path, params = {}) => `${BASE}/${path}?${new URLSearchParams({ ...params, access_token: TOKEN })}`;
+
+async function graph(u, attempt = 0) {
+  let body;
+  try {
+    body = await (await fetch(u)).json();
+  } catch (e) {
+    body = { error: { message: String(e), is_transient: true } };
+  }
+  if (body?.error) {
+    const e = body.error;
+    const retriable = e.is_transient || [1, 2, 4, 17, 32, 613, 80000, 80004].includes(e.code);
+    if (retriable && attempt < 6) {
+      const wait = 15000 * 2 ** attempt;
+      console.warn(`⏳ Meta API лимит/сбой (${e.code}): ${e.message}. Повтор через ${wait / 1000}с`);
+      await sleep(wait);
+      return graph(u, attempt + 1);
+    }
+    throw new Error(`Meta API ошибка ${e.code ?? ''}/${e.error_subcode ?? ''}: ${e.message}`);
+  }
+  return body;
+}
+
+async function paged(u) {
+  const out = [];
+  for (let next = u; next; ) {
+    const b = await graph(next);
+    out.push(...(b.data || []));
+    next = b.paging?.next;
+  }
+  return out;
+}
+
+async function byIds(ids, fields, extra = {}) {
+  const out = {};
+  for (let i = 0; i < ids.length; i += 50) {
+    const b = await graph(url('', { ids: ids.slice(i, i + 50).join(','), fields, ...extra }));
+    Object.assign(out, b);
+  }
+  return out;
+}
+
+// --- метрики из actions
+const seenActions = new Set();
+const act = (arr, type) => Number(arr?.find((a) => a.action_type === type)?.value || 0);
+const firstOf = (arr, types) => { for (const t of types) { const v = act(arr, t); if (v) return v; } return 0; };
+const metrics = (r) => {
+  (r.actions || []).forEach((a) => seenActions.add(a.action_type));
+  return [
+    Math.round(Number(r.spend || 0) * 100) / 100,
+    Number(r.impressions || 0),
+    Number(r.clicks || 0),
+    Number(r.inline_link_clicks || 0),
+    act(r.actions, cfg.meta.conversationAction),
+    act(r.actions, cfg.meta.replyAction),
+    firstOf(r.actions, cfg.meta.leadActions),
+    firstOf(r.actions, cfg.meta.followActions),
+  ];
+};
+const FIELDS = 'campaign_id,adset_id,ad_id,spend,impressions,clicks,inline_link_clicks,actions';
+
+// --- период
+const account = await graph(url(ACC, { fields: 'name,currency,timezone_name' }));
+const tz = account.timezone_name || cfg.timezone;
+const until = dateInTz(new Date(), tz);
+const since = addDays(until, -(cfg.days - 1));
+console.log(`📊 ${account.name} (${ACC}), ${account.currency}, ${tz}: ${since} → ${until}`);
+
+async function insights(params) {
+  const out = [];
+  for (let s = since; s <= until; s = addDays(s, 30)) {
+    const e = addDays(s, 29) < until ? addDays(s, 29) : until;
+    out.push(...await paged(url(`${ACC}/insights`, {
+      time_increment: '1',
+      time_range: JSON.stringify({ since: s, until: e }),
+      limit: '500',
+      use_unified_attribution_setting: 'true',
+      filtering: JSON.stringify([{ field: 'ad.effective_status', operator: 'IN', value: ALL_STATUSES }]),
+      ...params,
+    })));
+  }
+  return out;
+}
+
+// 1. Статистика по объявлениям по дням: [дата, ad_id, расход, показы, клики, клики по ссылке, переписки, ответы, лиды, подписчики]
+const idMap = {};
+const rows = [];
+for (const r of await insights({ level: 'ad', fields: FIELDS })) {
+  idMap[r.ad_id] = { adset: r.adset_id, campaign: r.campaign_id };
+  rows.push([r.date_start, r.ad_id, ...metrics(r)]);
+}
+console.log(`  объявления × дни: ${rows.length} строк`);
+
+// 2. Демография по кампаниям по дням: [дата, campaign_id, значение, расход, показы, клики, клики по ссылке, переписки, ответы, лиды, подписчики]
+const BREAKDOWNS = {
+  gender: 'gender',
+  age: 'age',
+  device: 'impression_device',
+  placement: 'publisher_platform,platform_position',
+};
+const demo = {};
+for (const [key, bd] of Object.entries(BREAKDOWNS)) {
+  const data = await insights({ level: 'campaign', breakdowns: bd, fields: 'campaign_id,spend,impressions,clicks,inline_link_clicks,actions' });
+  demo[key] = data.map((r) => {
+    const val = key === 'placement' ? `${r.publisher_platform} · ${r.platform_position}` : r[bd];
+    return [r.date_start, r.campaign_id, val, ...metrics(r)];
+  });
+  console.log(`  демография ${key}: ${demo[key].length} строк`);
+}
+
+// 3. Справочники
+const adIds = Object.keys(idMap);
+const adsetIds = [...new Set(Object.values(idMap).map((m) => m.adset))];
+const campIds = [...new Set(Object.values(idMap).map((m) => m.campaign))];
+
+const adsRaw = await byIds(adIds, 'name,effective_status,creative{id}');
+const creativeIds = [...new Set(Object.values(adsRaw).map((a) => a.creative?.id).filter(Boolean))];
+const crRaw = await byIds(creativeIds,
+  'object_type,thumbnail_url,image_url,title,body,video_id,call_to_action_type,object_story_spec,asset_feed_spec',
+  { thumbnail_width: '600', thumbnail_height: '600' });
+const adsetsRaw = await byIds(adsetIds,
+  'name,effective_status,targeting,optimization_goal,destination_type,daily_budget,lifetime_budget');
+const campsRaw = await byIds(campIds, 'name,effective_status,objective,daily_budget,lifetime_budget');
+
+const textOf = (c) => {
+  const s = c.object_story_spec || {};
+  return {
+    body: c.body || s.link_data?.message || s.video_data?.message || c.asset_feed_spec?.bodies?.[0]?.text || null,
+    title: c.title || s.link_data?.name || s.video_data?.title || c.asset_feed_spec?.titles?.[0]?.text || null,
+  };
+};
+
+const GENDER = { 1: 'Мужчины', 2: 'Женщины' };
+const names = (arr) => (arr || []).map((x) => x.name).filter(Boolean);
+function summarizeTargeting(t = {}, adset = {}) {
+  const out = [];
+  if (t.age_min || t.age_max) out.push(['Возраст', `${t.age_min ?? 18}–${t.age_max ?? 65}${(t.age_max ?? 65) >= 65 ? '+' : ''}`]);
+  out.push(['Пол', t.genders?.length === 1 ? GENDER[t.genders[0]] : 'Все']);
+  const g = t.geo_locations || {};
+  const geo = [...(g.countries || []), ...names(g.regions), ...names(g.cities).map((c, i) => {
+    const r = g.cities[i]?.radius; return r ? `${c} +${r} ${g.cities[i].distance_unit === 'mile' ? 'mi' : 'км'}` : c;
+  }), ...(g.custom_locations || []).map((l) => l.name || `${l.latitude?.toFixed?.(2)},${l.longitude?.toFixed?.(2)} +${l.radius}км`)];
+  if (geo.length) out.push(['Гео', geo.join(', ')]);
+  const xg = t.excluded_geo_locations;
+  if (xg) out.push(['Исключить гео', [...(xg.countries || []), ...names(xg.regions), ...names(xg.cities)].join(', ')]);
+  const flex = (t.flexible_spec || []).map((spec) => Object.values(spec).flat().map((x) => x?.name).filter(Boolean).join(', ')).filter(Boolean);
+  if (flex.length) out.push(['Интересы', flex.join('  И  ')]);
+  const exc = Object.values(t.exclusions || {}).flat().map((x) => x?.name).filter(Boolean);
+  if (exc.length) out.push(['Исключить интересы', exc.join(', ')]);
+  if (t.custom_audiences?.length) out.push(['Аудитории', names(t.custom_audiences).join(', ')]);
+  if (t.excluded_custom_audiences?.length) out.push(['Исключить аудитории', names(t.excluded_custom_audiences).join(', ')]);
+  if (t.locales?.length) out.push(['Языки', `${t.locales.length} шт.`]);
+  const pl = t.publisher_platforms;
+  if (pl?.length) {
+    const pos = [...(t.instagram_positions || []).map((p) => `ig:${p}`), ...(t.facebook_positions || []).map((p) => `fb:${p}`)];
+    out.push(['Плейсменты', pl.join(', ') + (pos.length ? ` (${pos.join(', ')})` : '')]);
+  } else out.push(['Плейсменты', 'Advantage+ (авто)']);
+  if (t.device_platforms?.length) out.push(['Устройства', t.device_platforms.join(', ')]);
+  if (t.user_os?.length) out.push(['ОС', t.user_os.join(', ')]);
+  if (t.targeting_automation?.advantage_audience === 1) out.push(['Advantage+ аудитория', 'вкл.']);
+  if (adset.optimization_goal) out.push(['Оптимизация', adset.optimization_goal]);
+  if (adset.destination_type) out.push(['Куда ведёт', adset.destination_type]);
+  return out;
+}
+
+const budget = (o) => (o?.daily_budget ? `${Number(o.daily_budget) / 100}/день` : o?.lifetime_budget ? `${Number(o.lifetime_budget) / 100} всего` : null);
+
+const ads = {};
+for (const id of adIds) {
+  const a = adsRaw[id] || {};
+  const c = crRaw[a.creative?.id] || {};
+  const tx = textOf(c);
+  ads[id] = {
+    n: a.name || `Объявление ${id}`,
+    as: idMap[id].adset,
+    c: idMap[id].campaign,
+    s: a.effective_status || 'DELETED',
+    th: c.image_url || c.thumbnail_url || null,
+    ty: c.video_id ? 'VIDEO' : c.object_type || null,
+    ti: tx.title,
+    bo: tx.body ? tx.body.slice(0, 600) : null,
+    cta: c.call_to_action_type || null,
+  };
+}
+const adsets = Object.fromEntries(adsetIds.map((id) => {
+  const a = adsetsRaw[id] || {};
+  return [id, {
+    n: a.name || `Ад-сет ${id}`,
+    c: Object.values(idMap).find((m) => m.adset === id)?.campaign,
+    s: a.effective_status || 'DELETED',
+    tg: summarizeTargeting(a.targeting, a),
+    b: budget(a),
+  }];
+}));
+const campaigns = Object.fromEntries(campIds.map((id) => [id, {
+  n: campsRaw[id]?.name || `Кампания ${id}`,
+  s: campsRaw[id]?.effective_status || 'DELETED',
+  o: campsRaw[id]?.objective || null,
+  b: budget(campsRaw[id]),
+}]));
+
+console.log('🔎 Типы действий в кабинете (для настройки config.json → meta):');
+console.log('   ' + [...seenActions].sort().join('\n   '));
+
+await writeJson('meta.json', {
+  account: { id: ACC, name: account.name, currency: account.currency, timezone: tz },
+  range: { since, until },
+  rows, demo, ads, adsets, campaigns,
+});
+console.log(`✅ Meta: ${rows.length} строк, ${adIds.length} объявлений, ${adsetIds.length} ад-сетов, ${campIds.length} кампаний`);
