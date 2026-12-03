@@ -23,13 +23,12 @@ window.demoData = function () {
   ];
   const hues = ['#d7e6e1', '#e5def2', '#cfe5e8', '#eee6d4', '#dfe9df', '#e6e0ef'];
   const campaigns = {}, adsets = {}, ads = {}, rows = [], leads = [];
-  const demo = { gender: [], age: [], device: [], placement: [] };
-  const DEM = {
-    gender: [['female', 0.62], ['male', 0.35], ['unknown', 0.03]],
-    age: [['18-24', 0.06], ['25-34', 0.27], ['35-44', 0.33], ['45-54', 0.22], ['55-64', 0.09], ['65+', 0.03]],
-    device: [['iphone', 0.58], ['android_smartphone', 0.36], ['ipad', 0.03], ['desktop', 0.03]],
-    placement: [['instagram · feed', 0.34], ['instagram · instagram_stories', 0.27], ['instagram · instagram_reels', 0.22], ['facebook · feed', 0.12], ['facebook · facebook_reels', 0.05]],
-  };
+  const demo = { ag: [], pd: [] };
+  const G = [['female', 0.62, 1.15], ['male', 0.35, 0.8], ['unknown', 0.03, 1]];
+  const A = [['18-24', 0.06, 0.8], ['25-34', 0.27, 0.9], ['35-44', 0.33, 1.25], ['45-54', 0.22, 1.2], ['55-64', 0.09, 0.85], ['65+', 0.03, 0.7]];
+  const PL = [['instagram · feed', 0.34, 1.1], ['instagram · instagram_stories', 0.27, 1], ['instagram · instagram_reels', 0.22, 0.9], ['facebook · feed', 0.12, 1], ['facebook · facebook_reels', 0.05, 0.7]];
+  const DV = [['iphone', 0.58, 1.1], ['android_smartphone', 0.36, 0.9], ['ipad', 0.03, 1], ['desktop', 0.03, 0.6]];
+  const PAIRS = { ag: [A, G], pd: [PL, DV] };
   let n = 0;
   C.forEach(([name, svc, goal, plat, bud, dev, st, budget], ci) => {
     const cid = 'c' + ci;
@@ -71,13 +70,16 @@ window.demoData = function () {
       }
     }
     for (const [d, m] of Object.entries(daily)) {
-      for (const [key, parts] of Object.entries(DEM)) {
-        const shares = parts.map(([, p]) => p * (0.75 + rnd() * 0.5)), sum = shares.reduce((a, b) => a + b, 0);
-        parts.forEach(([v], i) => {
-          const sh = shares[i] / sum, eff = key === 'age' ? (i === 2 || i === 3 ? 1.25 : 0.8) : key === 'gender' ? (v === 'female' ? 1.15 : 0.8) : 1;
-          demo[key].push([d, cid, v, Math.round(m[0] * sh * 100) / 100, Math.round(m[1] * sh), Math.round(m[2] * sh), Math.round(m[3] * sh),
+      for (const [key, [X, Y]] of Object.entries(PAIRS)) {
+        const cells = [];
+        for (const x of X) for (const y of Y) cells.push([x[0], y[0], x[1] * y[1] * (0.75 + rnd() * 0.5), x[2] * y[2]]);
+        const sum = cells.reduce((a, c) => a + c[2], 0);
+        for (const [vx, vy, w, eff] of cells) {
+          const sh = w / sum;
+          if (sh * m[1] < 1) continue;
+          demo[key].push([d, cid, vx, vy, Math.round(m[0] * sh * 100) / 100, Math.round(m[1] * sh), Math.round(m[2] * sh), Math.round(m[3] * sh),
             Math.round(m[4] * sh * eff), Math.round(m[5] * sh * eff), Math.round(m[6] * sh * eff), Math.round(m[7] * sh)]);
-        });
+        }
       }
     }
   });

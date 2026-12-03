@@ -16,16 +16,18 @@ const kommo = await readJson('kommo.json', { enabled: false });
 const N = cfg.naming;
 const ign = N.ignore.map((p) => new RegExp(p, 'i'));
 const reP = new RegExp(N.platform, 'i'), reB = new RegExp(N.budgetType, 'i'), reD = new RegExp(N.device, 'i');
+const reA = N.audience ? new RegExp(N.audience, 'i') : null;
 const goals = N.goals.map((g) => ({ ...g, re: new RegExp(g.pattern, 'i') }));
 function parseName(name, objective) {
-  const out = { svc: null, goal: null, plat: null, bud: null, dev: null };
+  const out = { svc: null, goal: null, plat: null, bud: null, dev: null, aud: null };
   const svc = [];
   const parts = String(name).split(N.separator).map((x) => x.trim()).filter(Boolean);
   if (parts.length > 1) {
     for (const t of parts) {
       if (ign.some((r) => r.test(t))) continue;
       const g = goals.find((g) => g.re.test(t));
-      if (g && !out.goal) { out.goal = g.key; continue; }
+      if (g) { if (!out.goal) out.goal = g.key; continue; } // повторная цель (MESSAGE | WHATSAPP) — не услуга
+      if (reA && reA.test(t)) { out.aud = t.toUpperCase(); continue; }
       if (reB.test(t)) { out.bud = t.toUpperCase(); continue; }
       if (reP.test(t)) { out.plat = t.toUpperCase(); continue; }
       if (reD.test(t)) { out.dev = t.toUpperCase(); continue; }

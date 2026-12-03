@@ -128,21 +128,23 @@ for (const r of await insights({ level: 'ad', fields: FIELDS })) {
 }
 console.log(`  объявления × дни: ${rows.length} строк`);
 
-// 2. Демография по кампаниям по дням: [дата, campaign_id, значение, расход, показы, клики, клики по ссылке, переписки, ответы, лиды, подписчики]
-const BREAKDOWNS = {
-  gender: 'gender',
-  age: 'age',
-  device: 'impression_device',
-  placement: 'publisher_platform,platform_position',
-};
+// 2. Демография по кампаниям по дням — сразу парами (из пары считаются и одиночные срезы):
+//    ag: [дата, campaign_id, возраст, пол, …8 метрик]
+//    pd: [дата, campaign_id, плейсмент, устройство, …8 метрик]
 const demo = {};
-for (const [key, bd] of Object.entries(BREAKDOWNS)) {
-  const data = await insights({ level: 'campaign', breakdowns: bd, fields: 'campaign_id,spend,impressions,clicks,inline_link_clicks,actions' });
-  demo[key] = data.map((r) => {
-    const val = key === 'placement' ? `${r.publisher_platform} · ${r.platform_position}` : r[bd];
-    return [r.date_start, r.campaign_id, val, ...metrics(r)];
-  });
-  console.log(`  демография ${key}: ${demo[key].length} строк`);
+const PAIRS = {
+  ag: { breakdowns: 'age,gender', key: (r) => [r.age, r.gender] },
+  pd: { breakdowns: 'publisher_platform,platform_position,impression_device', key: (r) => [`${r.publisher_platform} · ${r.platform_position}`, r.impression_device] },
+};
+for (const [key, p] of Object.entries(PAIRS)) {
+  try {
+    const data = await insights({ level: 'campaign', breakdowns: p.breakdowns, fields: 'campaign_id,spend,impressions,clicks,inline_link_clicks,actions' });
+    demo[key] = data.map((r) => [r.date_start, r.campaign_id, ...p.key(r), ...metrics(r)]);
+    console.log(`  демография ${p.breakdowns}: ${demo[key].length} строк`);
+  } catch (e) {
+    console.warn(`⚠️ демография ${p.breakdowns} не выгрузилась: ${e.message}`);
+    demo[key] = [];
+  }
 }
 
 // 3. Справочники
@@ -158,6 +160,24 @@ const crRaw = await fromEdge('adcreatives',
 const adsetsRaw = await fromEdge('adsets',
   'name,effective_status,targeting,optimization_goal,destination_type,daily_budget,lifetime_budget', adsetIds, STATUS_PARAM);
 const campsRaw = await fromEdge('campaigns', 'name,effective_status,objective,daily_budget,lifetime_budget', campIds, STATUS_PARAM);
+
+// Превью и видео: берём лучшую доступную картинку из всех мест, где Meta её хранит
+const mediaOf = (c) => {
+  const s = c.object_story_spec || {}, af = c.asset_feed_spec || {};
+  const vid = c.video_id || s.video_data?.video_id || af.videos?.[0]?.video_id || null;
+  const img = c.image_url || s.video_data?.image_url || af.videos?.[0]?.thumbnail_url || s.link_data?.picture
+    || s.link_data?.child_attachments?.[0]?.picture || af.images?.[0]?.url || null;
+  return { vid, img };
+};
+const videoIds = [...new Set(Object.values(crRaw).map((c) => mediaOf(c).vid).filter(Boolean))];
+const vidRaw = videoIds.length
+  ? await fromEdge('advideos', 'picture,source,permalink_url,thumbnails{uri,is_preferred,width}', videoIds)
+  : {};
+const videoThumb = (v) => {
+  const t = v?.thumbnails?.data || [];
+  return (t.find((x) => x.is_preferred) || [...t].sort((a, b) => (b.width || 0) - (a.width || 0))[0])?.uri || v?.picture || null;
+};
+console.log(`  видео: ${Object.keys(vidRaw).length} из ${videoIds.length}`);
 
 const textOf = (c) => {
   const s = c.object_story_spec || {};
@@ -212,8 +232,10 @@ for (const id of adIds) {
     as: idMap[id].adset,
     c: idMap[id].campaign,
     s: a.effective_status || 'DELETED',
-    th: c.image_url || c.thumbnail_url || null,
-    ty: c.video_id ? 'VIDEO' : c.object_type || null,
+    th: mediaOf(c).img || videoThumb(vidRaw[mediaOf(c).vid]) || c.thumbnail_url || null,
+    ty: mediaOf(c).vid ? 'VIDEO' : c.object_type || null,
+    vs: vidRaw[mediaOf(c).vid]?.source || null,
+    vp: vidRaw[mediaOf(c).vid]?.permalink_url ? `https://www.facebook.com${vidRaw[mediaOf(c).vid].permalink_url.replace(/^https?:\/\/[^/]+/, '')}` : null,
     ti: tx.title,
     bo: tx.body ? tx.body.slice(0, 600) : null,
     cta: c.call_to_action_type || null,
