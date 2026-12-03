@@ -125,6 +125,8 @@ section.block { margin-bottom: 56px; }
 .kpi .l { color: var(--text-2); font-size: 13px; margin-top: 2px; }
 .kpi .v { font-size: 26px; font-weight: 400; letter-spacing: -.02em; margin-top: 6px; color: var(--heading); line-height: 1.15; }
 .kpi .d { font-size: 12px; margin-top: 4px; color: var(--text-3); }
+.kpi.crm-off { grid-column: span 2; border-style: dashed; }
+.crm-off-t { font-size: 13px; color: var(--text-2); margin-top: 6px; }
 .kpi .d.good { color: var(--good); } .kpi .d.bad { color: var(--bad); }
 
 /* ---- разбивка ---- */
@@ -481,20 +483,32 @@ const MET = {
   cplead: { l: 'Цена лида', f: () => fmt.money, calc: (m) => div(m.spend, m.lead), low: 1 },
   fol:    { l: 'Подписчики', f: () => fmt.int },
   cpfol:  { l: 'Цена подписчика', f: () => fmt.money, calc: (m) => div(m.spend, m.fol), low: 1 },
+  sl:     { l: 'Лиды с сайта', hint: 'Заявки на сайте по пикселю Meta', f: () => fmt.int },
+  cpsl:   { l: 'Цена лида с сайта', f: () => fmt.money, calc: (m) => div(m.spend, m.sl), low: 1 },
   pv:     { l: 'Посещения профиля IG', hint: 'Сколько раз открыли профиль Instagram после взаимодействия с рекламой', f: () => fmt.int },
   cppv:   { l: 'Цена посещения профиля', f: () => fmt.money, calc: (m) => div(m.spend, m.pv), low: 1 },
   kl:     { l: 'Лиды CRM', f: () => fmt.int, crm: 1 },
   cpkl:   { l: 'Цена лида CRM', f: () => fmt.money, calc: (m) => div(m.spend, m.kl), low: 1, crm: 1 },
-  kq:     { l: 'Квал. лиды CRM', f: () => fmt.int, crm: 1 },
-  kw:     { l: 'Продажи CRM', f: () => fmt.int, crm: 1 },
-  cpkw:   { l: 'Цена продажи', f: () => fmt.money, calc: (m) => div(m.spend, m.kw), low: 1, crm: 1 },
+  kq:     { l: 'Квал. лиды', hint: 'Сделки Kommo в статусах квалификации (и дальше, включая продажу)', f: () => fmt.int, crm: 1 },
+  cpkq:   { l: 'Стоимость квал. лида', f: () => fmt.money, calc: (m) => div(m.spend, m.kq), low: 1, crm: 1 },
+  kw:     { l: 'Продажи', hint: 'Сделки Kommo в статусе «Успешно реализовано»', f: () => fmt.int, crm: 1 },
+  cpkw:   { l: 'Стоимость продажи', f: () => fmt.money, calc: (m) => div(m.spend, m.kw), low: 1, crm: 1 },
   kr:     { l: 'Выручка CRM', f: () => fmt.money0, crm: 1 },
+  ltv:    { l: 'LTV', hint: 'Сколько в среднем принёс клиент с рекламы: все его оплаченные сделки в Kommo ÷ число клиентов', f: () => fmt.money0, calc: ltvOf, crm: 1 },
 };
 const val = (m, k) => (MET[k].calc ? MET[k].calc(m) : m[k]);
-const RESULT_UNIT = { conv: 'перепис.', lead: 'лидов', link: 'кликов', fol: 'подпис.', clicks: 'кликов', impr: 'показов', pv: 'посещ.' };
-const z = () => ({ spend: 0, impr: 0, clicks: 0, link: 0, conv: 0, repl: 0, lead: 0, fol: 0, pv: 0, kl: 0, kq: 0, kw: 0, kr: 0 });
-function addM(m, r, o) { m.spend += r[o]; m.impr += r[o + 1]; m.clicks += r[o + 2]; m.link += r[o + 3]; m.conv += r[o + 4]; m.repl += r[o + 5]; m.lead += r[o + 6]; m.fol += r[o + 7]; m.pv += r[o + 8] || 0; }
-function addK(m, l) { m.kl++; if (l[4] === 1 || l[4] === 2) m.kq++; if (l[4] === 2) { m.kw++; m.kr += l[5] || 0; } }
+const RESULT_UNIT = { conv: 'перепис.', lead: 'лидов', sl: 'лидов с сайта', link: 'кликов', fol: 'подпис.', clicks: 'кликов', impr: 'показов', pv: 'посещ.' };
+const z = () => ({ spend: 0, impr: 0, clicks: 0, link: 0, conv: 0, repl: 0, lead: 0, fol: 0, pv: 0, sl: 0, kl: 0, kq: 0, kw: 0, kr: 0, cs: null });
+function mergeM(m, x) { for (const f in m) { if (f === 'cs') { if (x.cs) { m.cs ||= new Set(); x.cs.forEach((c) => m.cs.add(c)); } } else m[f] += x[f] || 0; } }
+function addM(m, r, o) { m.spend += r[o]; m.impr += r[o + 1]; m.clicks += r[o + 2]; m.link += r[o + 3]; m.conv += r[o + 4]; m.repl += r[o + 5]; m.lead += r[o + 6]; m.fol += r[o + 7]; m.pv += r[o + 8] || 0; m.sl += r[o + 9] || 0; }
+function addK(m, l) { m.kl++; if (l[4] === 1 || l[4] === 2) m.kq++; if (l[4] === 2) { m.kw++; m.kr += l[5] || 0; if (l[6]) (m.cs ||= new Set()).add(l[6]); } }
+// LTV: вся выручка клиента (все его оплаченные сделки за загруженный период) ÷ число клиентов, пришедших с рекламы
+let REV_BY_CONTACT = new Map();
+function ltvOf(m) {
+  if (!m.cs?.size) return null;
+  let sum = 0; m.cs.forEach((c) => { sum += REV_BY_CONTACT.get(c) || 0; });
+  return sum / m.cs.size;
+}
 
 /* =============== расшифровка =============== */
 async function decrypt(enc, password) {
@@ -710,13 +724,15 @@ function drawChart(el, { dates, series, type, fmtY, fmtV }) {
 
 /* =============== 01 сводка =============== */
 function kpiList() {
-  const k = ['spend', 'impr', 'cpm', 'link', 'ctr', 'cpc', 'conv', 'cpconv', 'lead', 'cplead', 'fol', 'cpfol', 'pv', 'cppv'];
-  if (HAS_K()) k.push('kl', 'cpkl', 'kq', 'kw', 'cpkw', 'kr');
+  const k = ['spend', 'impr', 'cpm', 'link', 'ctr', 'cpc', 'conv', 'cpconv', 'lead', 'cplead', 'sl', 'cpsl', 'fol', 'cpfol', 'pv', 'cppv'];
+  if (HAS_K()) k.push('kl', 'cpkl', 'kq', 'cpkq', 'kw', 'cpkw', 'kr', 'ltv');
   return k.filter((x) => MET[x]);
 }
 function renderKpis(cur, prev) {
   const box = $('#kpis'); box.textContent = '';
-  kpiList().forEach((k, i) => {
+  // Лиды с сайта — только если по пикселю что-то есть или есть кампании с такой целью
+  const list = kpiList().filter((k) => !['sl', 'cpsl'].includes(k) || D.__hasSite);
+  list.forEach((k, i) => {
     const M = MET[k], v = val(cur, k), p = prev ? val(prev, k) : null;
     let d = h('div', { class: 'd' }, prev ? '—' : h('span', { class: 'dl0', text: 'нет данных для сравнения' }));
     if (prev && ok(v) && p) {
@@ -728,9 +744,12 @@ function renderKpis(cur, prev) {
       h('div', { class: 'n num', text: String(i + 1).padStart(2, '0') }), h('div', { class: 'l', text: M.l, title: M.hint || null }),
       h('div', { class: 'v num', text: M.f()(v) }), d));
   });
+  if (!HAS_K()) box.append(h('div', { class: 'card kpi crm-off' },
+    h('div', { class: 'l', text: 'Квал. лиды · Продажи · LTV' }),
+    h('div', { class: 'crm-off-t', text: 'Появятся после подключения Kommo: добавьте секреты KOMMO_DOMAIN и KOMMO_TOKEN' })));
 }
 
-const DEFAULT_COLS = ['spend', 'impr', 'cpm', 'link', 'ctr', 'cpc', 'conv', 'cpconv', 'lead', 'cplead', 'fol', 'pv', 'kl', 'cpkl', 'kw', 'cpkw'];
+const DEFAULT_COLS = ['spend', 'impr', 'cpm', 'link', 'ctr', 'cpc', 'conv', 'cpconv', 'lead', 'cplead', 'sl', 'cpsl', 'fol', 'pv', 'kl', 'cpkl', 'kq', 'cpkq', 'kw', 'cpkw', 'ltv'];
 let COLS = (() => { try { const v = JSON.parse(localStorage.getItem('dim_cols')); if (Array.isArray(v) && v.length) return v; } catch {} return DEFAULT_COLS; })();
 const saveCols = () => { try { localStorage.setItem('dim_cols', JSON.stringify(COLS)); } catch {} };
 function dimCols(crm) {
@@ -762,7 +781,7 @@ function renderDim(r) {
   const ag = aggregate(dims, S.from, S.to, false, ign);
   const cols = dimCols(ag.crm);
   const isSel = (row) => dims.some((dm, i) => (dm === 'svc' && S.svc !== 'all' && row.parts[i] === S.svc) || (dm === 'goal' && S.goal !== 'all' && row.parts[i] === goalLabel(S.goal)));
-  const tot = z(); for (const g of ag.groups.values()) for (const f in tot) tot[f] += g.m[f];
+  const tot = z(); for (const g of ag.groups.values()) mergeM(tot, g.m);
   const totSpend = tot.spend || 1;
   const rows = [...ag.groups.values()];
   const { k, d } = S.dimSort;
@@ -839,7 +858,7 @@ function renderCharts(r) {
   const series = top.map((g) => ({ name: label(g), color: colorOf.get(g), values: dates.map((d) => pick(g, d)) }));
   if (rest.length) series.push({ name: `Остальные (${rest.length})`, color: other, values: dates.map((d) => {
     const m = z(); let any = false;
-    for (const g of rest) { const x = g.day[d]; if (x) { any = true; for (const f in m) m[f] += x[f]; } }
+    for (const g of rest) { const x = g.day[d]; if (x) { any = true; mergeM(m, x); } }
     return any ? val(m, S.met) : (ratio ? null : 0);
   }) });
   for (const ser of series) { const i = h('i'); i.style.background = ser.color; lg.append(h('span', {}, i, ser.name)); }
@@ -979,9 +998,10 @@ function openModal(id, m) {
   const keys = ['spend', 'impr', 'cpm', 'clicks', 'link', 'ctr', 'cpc'];
   if (m.conv || goalR === 'conv') keys.push('conv', 'cpconv');
   if (m.lead || goalR === 'lead') keys.push('lead', 'cplead');
+  if (m.sl || goalR === 'sl') keys.push('sl', 'cpsl');
   if (MET.fol) keys.push('fol');
   if (MET.pv) keys.push('pv');
-  if (HAS_K()) keys.push('kl', 'kw');
+  if (HAS_K()) keys.push('kl', 'kq', 'kw', 'cpkw');
   const tiles = h('div', { class: 'tiles' }, keys.map((k) => h('div', { class: 'tile' }, h('span', { text: MET[k].l }), h('b', { class: 'num', text: MET[k].f()(val(m, k)) }))));
   const accNum = String(D.account.id).replace('act_', '');
   const body = h('div', { class: 'modal-body' },
@@ -1071,8 +1091,14 @@ function initDash() {
   $('#updated').style.whiteSpace = 'pre-line';
   const svcs = [...new Set(Object.values(D.campaigns).map((c) => c.svc))].sort((a, b) => a.localeCompare(b));
   fillSelect($('#fSvc'), [['all', 'Все услуги'], ...svcs.map((x) => [x, x])], S.svc);
-  const goalsUsed = [...new Set(Object.values(D.campaigns).map((c) => c.goal))];
-  fillSelect($('#fGoal'), [['all', 'Все цели'], ...goalsUsed.map((g) => [g, goalLabel(g)])], S.goal);
+  const goalsUsed = new Set(Object.values(D.campaigns).map((c) => c.goal));
+  const goalOpts = [...goalsUsed].map((g) => [g, goalLabel(g)])
+    .concat(['SITE'].filter((g) => D.goals[g] && !goalsUsed.has(g)).map((g) => [g, `${goalLabel(g)} · пока нет кампаний`]));
+  fillSelect($('#fGoal'), [['all', 'Все цели'], ...goalOpts], S.goal);
+  D.__hasSite = goalsUsed.has('SITE') || D.rows.some((r) => r[11] > 0);
+  if (!D.__hasSite) { delete MET.sl; delete MET.cpsl; }
+  REV_BY_CONTACT = new Map();
+  if (HAS_K()) for (const l of D.kommo.leads) if (l[4] === 2 && l[6]) REV_BY_CONTACT.set(l[6], (REV_BY_CONTACT.get(l[6]) || 0) + (l[5] || 0));
   $('#fSvc').onchange = (e) => { S.svc = e.target.value; update(); };
   $('#fGoal').onchange = (e) => { S.goal = e.target.value; update(); };
   $('#resetBtn').onclick = () => { S.svc = S.goal = 'all'; $('#fSvc').value = $('#fGoal').value = 'all'; update(); };

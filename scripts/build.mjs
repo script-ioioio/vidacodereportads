@@ -70,8 +70,8 @@ if (kommo.enabled) {
     let adset = hit?.adset || (ad ? meta.ads[ad].as : null);
     let campaign = hit?.campaign || (adset ? meta.adsets[adset]?.c : null) || (ad ? meta.ads[ad].c : null);
     if (hit) attributed++;
-    // [дата, ad_id, adset_id, campaign_id, этап(0 новый,1 квал,2 продажа,3 отказ), сумма]
-    leads.push([l.d, ad, adset, campaign, stageOf(l.status), l.price]);
+    // [дата, ad_id, adset_id, campaign_id, этап(0 новый,1 квал,2 продажа,3 отказ), сумма, id контакта]
+    leads.push([l.d, ad, adset, campaign, stageOf(l.status), l.price, l.contact || null]);
   }
   console.log(`🔗 Kommo: привязано к рекламе ${attributed} из ${leads.length} сделок`);
 }

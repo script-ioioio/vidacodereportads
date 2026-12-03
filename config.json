@@ -6,13 +6,17 @@
     "conversationAction": "onsite_conversion.messaging_conversation_started_7d",
     "replyAction": "onsite_conversion.messaging_first_reply",
     "leadActions": [
-      "onsite_conversion.lead_grouped",
-      "lead",
-      "offsite_conversion.fb_pixel_lead"
+      "onsite_conversion.lead_grouped"
     ],
     "followActions": [
       "onsite_conversion.follow",
       "follow"
+    ],
+    "siteLeadActions": [
+      "offsite_conversion.fb_pixel_lead",
+      "offsite_complete_registration_add_meta_leads",
+      "offsite_conversion.fb_pixel_complete_registration",
+      "offsite_conversion.fb_pixel_submit_application"
     ]
   },
   "naming": {
@@ -33,6 +37,12 @@
         "label": "Переписки",
         "pattern": "^(MESSAGE|MESSAGES|WHATSAPP|WA|MESSENGER|DIRECT)$",
         "result": "conv"
+      },
+      {
+        "key": "SITE",
+        "label": "Лиды с сайта",
+        "pattern": "^(SITE|WEBSITE|WEB|LANDING|SITE ?LEADS?|WEBSITE ?LEADS?|LEADS? ?(SITE|WEBSITE|WEB)|ЛИДЫ С САЙТА)$",
+        "result": "sl"
       },
       {
         "key": "LEADS",

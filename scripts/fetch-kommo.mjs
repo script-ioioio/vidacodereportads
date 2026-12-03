@@ -47,6 +47,7 @@ const fieldNames = new Set();
 for (let page = 1; ; page++) {
   const params = {
     limit: '250',
+    with: 'contacts',
     page: String(page),
     'filter[created_at][from]': String(sinceTs),
   };
@@ -69,6 +70,7 @@ for (let page = 1; ; page++) {
       status: l.status_id,
       pipeline: l.pipeline_id,
       price: Number(l.price || 0),
+      contact: l._embedded?.contacts?.find((c) => c.is_main)?.id || l._embedded?.contacts?.[0]?.id || null,
       fields,
     });
   }

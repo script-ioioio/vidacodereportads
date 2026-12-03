@@ -116,6 +116,7 @@ const metrics = (r) => {
     firstOf(r.actions, cfg.meta.leadActions),
     r.instagram_profile_follow != null ? Number(r.instagram_profile_follow) : follows(r.actions),
     Number(r.instagram_profile_visits || 0),
+    firstOf(r.actions, cfg.meta.siteLeadActions || ['offsite_conversion.fb_pixel_lead']),
   ];
 };
 const BASE_FIELDS = 'spend,impressions,clicks,inline_link_clicks,actions';
@@ -156,7 +157,7 @@ for (const f of ['instagram_profile_follow', 'instagram_profile_visits']) {
 console.log(`  доп. поля Instagram: ${EXTRA.length ? EXTRA.join(', ') : 'нет'}`);
 const FIELDS = ['campaign_id,adset_id,ad_id', BASE_FIELDS, ...EXTRA].join(',');
 
-// 1. Статистика по объявлениям по дням: [дата, ad_id, расход, показы, клики, клики по ссылке, переписки, ответы, лиды, подписчики, посещения профиля IG]
+// 1. Статистика по объявлениям по дням: [дата, ad_id, расход, показы, клики, клики по ссылке, переписки, ответы, лиды, подписчики, посещения профиля IG, лиды с сайта]
 const idMap = {};
 const rows = [];
 for (const r of await insights({ level: 'ad', fields: FIELDS })) {
