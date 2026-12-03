@@ -1,0 +1,1142 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>vidacode · Meta Ads</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23152731'/%3E%3Cpath d='M9 22V15M14 22V10M19 22v-5M24 22V12' stroke='%23eee6d4' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+/* ===== Дизайн-код vidacode.es ===== */
+:root {
+  color-scheme: light;
+  --bg: #f8f9f9; --bg-2: #f3f6f6; --surface: #ffffff; --surface-2: #f3f6f6; --surface-3: #eaf0ef;
+  --ink: #152731; --ink-2: #23363e; --teal: #1b454a; --sage: #649e84; --cream: #eee6d4; --lavender: #8a7db3;
+  --text: #191919; --text-2: #5c676c; --text-3: #758e91; --line: #e1e6e7; --line-2: #d9d9d9;
+  --heading: #191919; --btn-bg: #152731; --btn-fg: #f8f9f9;
+  --s1: #008f9c; --s2: #e0782a; --s3: #7a5fd0; --s4: #2f9e62; --s-other: #a3adb0;
+  --good: #1f7a4d; --bad: #c2412d; --overlay: rgba(21, 39, 49, .55);
+  --shadow: 0 1px 2px rgba(21,39,49,.04), 0 6px 24px rgba(21,39,49,.04);
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    color-scheme: dark;
+    --bg: #152731; --bg-2: #182c37; --surface: #1d313b; --surface-2: #23363e; --surface-3: #2a3f48;
+    --text: #e9eded; --text-2: #a9b7ba; --text-3: #7f979b; --line: #2c414b; --line-2: #36505a;
+    --heading: #eee6d4; --btn-bg: #eee6d4; --btn-fg: #152731;
+    --s1: #17a6b3; --s2: #e7853a; --s3: #9884ea; --s4: #3fb478; --s-other: #6f8287;
+    --good: #5cc48e; --bad: #f07a63; --overlay: rgba(6, 14, 19, .7); --shadow: none;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #152731; --bg-2: #182c37; --surface: #1d313b; --surface-2: #23363e; --surface-3: #2a3f48;
+  --text: #e9eded; --text-2: #a9b7ba; --text-3: #7f979b; --line: #2c414b; --line-2: #36505a;
+  --heading: #eee6d4; --btn-bg: #eee6d4; --btn-fg: #152731;
+  --s1: #17a6b3; --s2: #e7853a; --s3: #9884ea; --s4: #3fb478; --s-other: #6f8287;
+  --good: #5cc48e; --bad: #f07a63; --overlay: rgba(6, 14, 19, .7); --shadow: none;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text);
+  font: 14px/1.5 Manrope, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
+button, input, select { font: inherit; color: inherit; }
+.num { font-variant-numeric: tabular-nums; }
+.hidden { display: none !important; }
+a { color: inherit; }
+
+/* ---- типографика ---- */
+.eyebrow { display: flex; align-items: center; gap: 8px; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--text-3); font-weight: 600; }
+.eyebrow::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--sage); }
+h2.sec { font-size: 34px; line-height: 1.12; font-weight: 400; letter-spacing: -.02em; color: var(--heading); margin: 10px 0 6px; }
+.lead-txt { color: var(--text-2); margin: 0 0 20px; }
+
+/* ---- кнопки и поля ---- */
+.btn { height: 38px; padding: 0 16px; border-radius: 99px; border: 1px solid var(--line-2); background: var(--surface);
+  cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 8px; transition: background .15s, border-color .15s; }
+.btn:hover { border-color: var(--text-3); }
+.btn.dark { background: var(--btn-bg); color: var(--btn-fg); border-color: var(--btn-bg); }
+.btn.dark:hover { filter: brightness(1.12); }
+.btn.sm { height: 32px; padding: 0 12px; font-size: 13px; }
+.icon-btn.sm { width: 32px; padding: 0; }
+.sel { height: 38px; border-radius: 99px; border: 1px solid var(--line-2); background: var(--surface); padding: 0 34px 0 16px; cursor: pointer;
+  appearance: none; -webkit-appearance: none; max-width: 280px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23758e91' fill='none' stroke-width='1.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 14px center; }
+.sel:hover { border-color: var(--text-3); }
+.sel:disabled { opacity: .45; cursor: default; }
+.field { height: 38px; padding: 0 14px; border-radius: 99px; border: 1px solid var(--line-2); background: var(--surface); outline: none; }
+.field:focus, .sel:focus-visible, .btn:focus-visible { outline: 2px solid var(--sage); outline-offset: 2px; }
+.toggle { display: inline-flex; gap: 6px; }
+.toggle button { height: 34px; padding: 0 16px; border-radius: 99px; border: 1px solid var(--line-2); background: var(--surface); cursor: pointer; }
+.toggle button.on { background: var(--btn-bg); color: var(--btn-fg); border-color: var(--btn-bg); }
+.ctl-label { font-size: 12px; color: var(--text-3); margin-right: 2px; }
+
+/* ---- вход ---- */
+#login { min-height: 100vh; display: grid; place-items: center; padding: 24px;
+  background: radial-gradient(1200px 600px at 85% 10%, rgba(138,125,179,.14), transparent 60%), radial-gradient(900px 500px at 10% 90%, rgba(100,158,132,.14), transparent 60%), var(--bg); }
+.login-card { width: 100%; max-width: 380px; background: var(--surface); border: 1px solid var(--line); border-radius: 24px; padding: 32px; box-shadow: var(--shadow); }
+.login-card h1 { font-size: 30px; font-weight: 400; letter-spacing: -.02em; margin: 12px 0 6px; color: var(--heading); }
+.login-card p { margin: 0 0 22px; color: var(--text-2); }
+.login-card .field { width: 100%; border-radius: 12px; height: 44px; }
+.login-card .btn.dark { width: 100%; justify-content: center; height: 44px; margin-top: 14px; }
+.check { display: flex; gap: 8px; align-items: center; margin-top: 12px; color: var(--text-2); font-size: 13px; }
+.err { color: var(--bad); font-size: 13px; margin-top: 10px; min-height: 18px; }
+
+/* ---- каркас ---- */
+.wrap { max-width: 1360px; margin: 0 auto; padding: 0 28px 64px; }
+header.top { display: flex; align-items: center; gap: 14px; height: 68px; border-bottom: 1px solid var(--line); margin-bottom: 0; }
+.logo { font-size: 20px; font-weight: 600; letter-spacing: -.02em; color: var(--heading); display: flex; align-items: center; gap: 10px; }
+.logo small { font-weight: 400; font-size: 14px; color: var(--text-3); }
+header.top .sp { flex: 1; }
+.upd { font-size: 12px; color: var(--text-3); text-align: right; line-height: 1.35; }
+.icon-btn { width: 38px; padding: 0; justify-content: center; }
+
+.filters { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 0;
+  background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); margin-bottom: 36px; }
+.filters .sp { flex: 1; }
+section.block { margin-bottom: 56px; }
+
+/* ---- период ---- */
+.period { position: relative; }
+.pop { position: absolute; top: calc(100% + 8px); left: 0; z-index: 40; width: 340px; background: var(--surface); border: 1px solid var(--line);
+  border-radius: 16px; box-shadow: 0 12px 40px rgba(21,39,49,.16); padding: 6px; }
+.pop .opt { display: grid; grid-template-columns: 1fr auto 16px; gap: 10px; align-items: center; padding: 8px 12px; border-radius: 10px; cursor: pointer; }
+.pop .opt:hover { background: var(--surface-2); }
+.pop .opt .ck { font-weight: 700; color: var(--sage); font-size: 15px; }
+.pop .opt small { color: var(--text-3); font-size: 12px; }
+.pop .custom { border-top: 1px solid var(--line); margin-top: 6px; padding: 12px 8px 6px; display: grid; gap: 8px; }
+.pop .custom .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pop .custom input { height: 36px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--surface); padding: 0 8px; width: 100%; }
+.pop .custom label { font-size: 11px; color: var(--text-3); display: grid; gap: 4px; }
+
+/* ---- карточки ---- */
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; box-shadow: var(--shadow); }
+.card-hd { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 18px 20px 0; }
+.card-hd h3 { font-size: 16px; font-weight: 500; margin: 0; color: var(--heading); }
+.card-hd .sp { flex: 1; }
+.card-bd { padding: 14px 20px 20px; }
+
+.kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.kpi { padding: 16px 18px; border-radius: 18px; }
+.kpi .n { font-size: 11px; color: var(--text-3); letter-spacing: .06em; }
+.kpi .l { color: var(--text-2); font-size: 13px; margin-top: 2px; }
+.kpi .v { font-size: 26px; font-weight: 400; letter-spacing: -.02em; margin-top: 6px; color: var(--heading); line-height: 1.15; }
+.kpi .d { font-size: 12px; margin-top: 4px; color: var(--text-3); }
+.kpi .d.good { color: var(--good); } .kpi .d.bad { color: var(--bad); }
+
+/* ---- разбивка ---- */
+.bd-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.bd-table th, .bd-table td { padding: 11px 10px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--line); }
+.bd-table th { color: var(--text-3); font-weight: 500; font-size: 12px; cursor: pointer; user-select: none; }
+.bd-table th.on { color: var(--text); }
+.bd-table th:first-child, .bd-table td:first-child { text-align: left; }
+.bd-table tbody tr { cursor: pointer; }
+.bd-table tbody tr:hover td { background: var(--surface-2); }
+.bd-table tbody tr.sel td { background: color-mix(in srgb, var(--sage) 16%, var(--surface)); }
+.bd-table tbody tr.sel td:first-child { box-shadow: inset 3px 0 0 var(--sage); }
+.fchip { background: color-mix(in srgb, var(--sage) 18%, var(--surface)); border-color: var(--sage); }
+.bd-table tfoot td { font-weight: 600; border-bottom: 0; }
+.bd-name { display: flex; align-items: center; gap: 10px; max-width: 260px; }
+.bd-name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bd-table th, .bd-table td { padding: 10px 8px; }
+.bd-table td.dimc, .bd-table th.dimc { text-align: left; position: sticky; left: 0; background: var(--surface); z-index: 1; }
+.bd-table tbody tr:hover td.dimc { background: var(--surface-2); }
+.bd-table tbody tr.sel td.dimc { background: color-mix(in srgb, var(--sage) 16%, var(--surface)); }
+.tbl-scroll { position: relative; overflow-x: auto; scrollbar-width: thin; }
+.tbl-scroll.more-right { box-shadow: inset -24px 0 18px -18px rgba(21,39,49,.25); }
+.colpick { position: relative; }
+.colpick .pop { left: auto; right: 0; width: 280px; max-height: 420px; overflow: auto; padding: 10px; }
+.colpick label { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; cursor: pointer; font-size: 13px; }
+.colpick label:hover { background: var(--surface-2); }
+.colpick .acts { display: flex; gap: 6px; padding: 6px 8px 2px; border-top: 1px solid var(--line); margin-top: 6px; }
+.bd-name b { font-weight: 500; }
+.share { width: 64px; height: 6px; border-radius: 99px; background: var(--surface-3); overflow: hidden; display: inline-block; vertical-align: middle; }
+.share > i { display: block; height: 100%; background: var(--s1); border-radius: 99px; }
+.tbl-scroll { overflow-x: auto; }
+
+/* ---- графики ---- */
+.charts { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px; }
+.charts.solo { grid-template-columns: 1fr; }
+.chart { position: relative; height: 300px; }
+.chart svg { display: block; overflow: visible; }
+.chart .ax { fill: var(--text-3); font-size: 11px; }
+.chart .gl { stroke: var(--line); stroke-width: 1; }
+.empty { display: grid; place-items: center; height: 100%; color: var(--text-3); font-size: 13px; text-align: center; padding: 20px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--text-2); font-size: 12px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { display: inline-block; width: 14px; height: 2px; border-radius: 2px; }
+.hbars { display: grid; gap: 4px; }
+.hbar { display: grid; grid-template-columns: minmax(120px, 1.5fr) minmax(60px, 1fr) auto; align-items: center; gap: 10px; padding: 6px 4px; border-radius: 8px; }
+.hbar:hover { background: var(--surface-2); }
+.hbar .lb { font-size: 13px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 8px; }
+.hbar .lb i { width: 8px; height: 8px; border-radius: 2px; flex: none; }
+.hbar .tr { height: 12px; background: var(--surface-3); border-radius: 4px; overflow: hidden; }
+.hbar .tr > div { height: 100%; border-radius: 4px; min-width: 2px; }
+.hbar .vl { font-size: 13px; font-weight: 600; text-align: right; min-width: 64px; }
+
+/* ---- структура кабинета ---- */
+.tree { overflow: hidden; }
+.tree-row { display: grid; grid-template-columns: 28px 14px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 14px 20px; border-bottom: 1px solid var(--line); cursor: pointer; }
+.tree-row:hover { background: var(--surface-2); }
+.tree-row.lvl2 { padding-left: 56px; background: var(--bg-2); }
+.tree-row.lvl2:hover { background: var(--surface-3); }
+.caret { width: 24px; height: 24px; display: grid; place-items: center; color: var(--text-2); transition: transform .15s; }
+.caret svg { width: 10px; height: 10px; }
+.open > .caret { transform: rotate(90deg); }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--line-2); }
+.dot.on { background: var(--sage); box-shadow: 0 0 0 3px color-mix(in srgb, var(--sage) 25%, transparent); }
+.dot.warn { background: var(--bad); }
+.t-name { min-width: 0; }
+.t-name .nm { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.t-name .meta { font-size: 12px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+.tag { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 99px; background: var(--cream); color: #3b474e; margin-right: 4px; font-weight: 500; }
+.t-m { display: flex; gap: 18px; align-items: baseline; font-size: 14px; white-space: nowrap; }
+.t-m .r b { font-weight: 700; } .t-m .r span { color: var(--text-2); }
+.t-m .mu { color: var(--text-2); }
+.t-m .c { min-width: 64px; text-align: right; }
+.panel { padding: 16px 20px 20px 56px; background: var(--surface-3); border-bottom: 1px solid var(--line); }
+.aud { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px 20px; margin-bottom: 16px; }
+.aud div { font-size: 13px; } .aud span { display: block; font-size: 11px; color: var(--text-3); text-transform: uppercase; letter-spacing: .06em; }
+.chips { display: flex; flex-wrap: wrap; gap: 10px; }
+.chip { min-width: 0; display: flex; align-items: center; gap: 12px; padding: 7px 14px 7px 7px; border-radius: 12px; border: 1px solid var(--line-2); background: var(--surface); cursor: pointer; max-width: min(460px, 100%); text-align: left; }
+.chip:hover { border-color: var(--sage); }
+.chip .th { width: 44px; height: 44px; border-radius: 8px; background: var(--surface-2) center / cover no-repeat; flex: none; }
+.chip .tx { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chip .tx b { font-weight: 700; }
+.chip .dot { display: inline-block; vertical-align: 1px; margin-right: 4px; }
+.tree-foot { padding: 14px 20px; color: var(--text-3); font-size: 13px; }
+
+/* ---- модалка креатива ---- */
+.modal { position: fixed; inset: 0; z-index: 60; background: var(--overlay); display: grid; place-items: center; padding: 24px; }
+.modal-box { width: min(1080px, 100%); max-height: calc(100vh - 48px); background: var(--surface); border-radius: 24px; overflow: hidden;
+  display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); box-shadow: 0 30px 80px rgba(0,0,0,.3); }
+.modal-img { background: #0f1d24; display: grid; place-items: center; min-height: 420px; position: relative; }
+.modal-img img { width: 100%; height: 100%; object-fit: contain; max-height: calc(100vh - 48px); }
+.modal-img .ph { color: #7f979b; font-size: 13px; }
+.modal-img .tg { position: absolute; left: 14px; top: 14px; }
+.modal-body { padding: 28px 30px; overflow: auto; max-height: calc(100vh - 48px); position: relative; }
+.modal-body h3 { font-size: 26px; font-weight: 400; letter-spacing: -.02em; margin: 6px 48px 6px 0; color: var(--heading); line-height: 1.2; word-break: break-word; }
+.modal-body .ctx { color: var(--text-2); font-size: 13px; margin-bottom: 18px; }
+.modal-close { position: absolute; top: 18px; right: 18px; }
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tile { background: var(--surface-2); border-radius: 12px; padding: 12px 14px; }
+.tile span { display: block; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); }
+.tile b { font-size: 20px; font-weight: 500; color: var(--heading); }
+.copy { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 14px; font-size: 13px; color: var(--text-2); white-space: pre-wrap; }
+.copy strong { color: var(--text); display: block; margin-bottom: 4px; font-weight: 600; }
+
+.tooltip { position: fixed; pointer-events: none; z-index: 80; background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+  padding: 9px 12px; box-shadow: 0 10px 30px rgba(21,39,49,.16); font-size: 12px; min-width: 160px; }
+.tooltip .t { color: var(--text-3); margin-bottom: 4px; }
+.tooltip .r { display: flex; align-items: center; gap: 8px; }
+.tooltip .r i { width: 12px; height: 2px; border-radius: 2px; flex: none; }
+.tooltip .r b { font-weight: 700; }
+.tooltip .r span { color: var(--text-2); }
+.note { color: var(--text-3); font-size: 12px; margin-top: 8px; }
+#dash.loading .card { opacity: .65; transition: opacity .12s; }
+
+@media (max-width: 1200px) { .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } .charts { grid-template-columns: 1fr; } }
+@media (max-width: 860px) {
+  .wrap { padding: 0 14px 40px; }
+  header.top { height: 58px; gap: 8px; } .upd { display: none; }
+  .filters { position: static; padding: 12px 0; gap: 8px; margin-bottom: 24px; }
+  .filters .period, #periodBtn { width: 100%; } #periodBtn { justify-content: center; }
+  .filters .sel { flex: 1 1 0; min-width: 0; max-width: none; }
+  .pop { width: 100%; }
+  section.block { margin-bottom: 40px; }
+  h2.sec { font-size: 26px; } .lead-txt { font-size: 13px; margin-bottom: 14px; }
+  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .kpi { padding: 12px 14px; border-radius: 14px; } .kpi .n { display: none; }
+  .kpi .l { font-size: 12px; margin-top: 0; } .kpi .v { font-size: 21px; margin-top: 2px; }
+  .kpi .d .dl, .kpi .d .dl0 { display: none; }
+  .card { border-radius: 16px; } .card-hd { padding: 14px 14px 0; gap: 8px; } .card-bd { padding: 12px 14px 14px; }
+  .card-hd h3 { width: 100%; }
+  .card-hd .sel { flex: 1 1 calc(50% - 30px); min-width: 0; max-width: none; padding-left: 12px; font-size: 13px; height: 36px; }
+  .card-hd .ctl-label { display: none; }
+  .card-hd .sp { display: none; }
+  .legend { width: 100%; }
+  .colpick { margin-left: auto; }
+  .colpick .pop { right: 0; width: min(280px, calc(100vw - 40px)); }
+  .chart { height: 240px; }
+  .hbar { grid-template-columns: minmax(110px, 1.4fr) minmax(50px, 1fr) auto; }
+  #treeQ { width: 100% !important; }
+  .tree-row { grid-template-columns: 22px 10px minmax(0, 1fr); padding: 12px 14px; gap: 8px; }
+  .tree-row .t-m { grid-column: 3; gap: 12px; font-size: 13px; }
+  .tree-row.lvl2 { padding-left: 24px; } .panel { padding: 14px 14px 16px 24px; }
+  .aud { grid-template-columns: 1fr 1fr; gap: 8px 12px; }
+  .chip { width: 100%; } .chip .tx { white-space: normal; }
+  .modal { padding: 10px; align-items: end; }
+  .modal-box { display: block; overflow: auto; max-height: calc(100vh - 20px); border-radius: 20px; }
+  .modal-img { min-height: 0; height: 36vh; }
+  .modal-img img, .modal-img video { max-height: 36vh !important; }
+  .modal-body { max-height: none; overflow: visible; padding: 20px 18px 24px; }
+  .modal-body h3 { font-size: 21px; margin-right: 0; }
+  .modal-close { position: fixed; top: 20px; right: 20px; z-index: 5; background: var(--surface); }
+  .tile b { font-size: 17px; }
+}
+
+/* ===== Градиенты в стиле vidacode.es ===== */
+:root { --glow-a: rgba(100,158,132,.32); --glow-b: rgba(138,125,179,.30); --glow-c: rgba(0,143,156,.14);
+  --card-grad: linear-gradient(160deg, rgba(255,255,255,1) 0%, rgba(243,246,246,.85) 100%);
+  --kpi-tint: radial-gradient(120% 90% at 100% 0%, rgba(138,125,179,.16) 0%, transparent 55%), radial-gradient(120% 90% at 0% 100%, rgba(100,158,132,.16) 0%, transparent 55%); }
+@media (prefers-color-scheme: dark) { :root:where(:not([data-theme="light"])) { --glow-a: rgba(100,158,132,.16); --glow-b: rgba(138,125,179,.16); --glow-c: rgba(23,166,179,.08);
+  --card-grad: linear-gradient(160deg, rgba(35,54,62,.92) 0%, rgba(29,49,59,.92) 100%);
+  --kpi-tint: radial-gradient(120% 90% at 100% 0%, rgba(152,132,234,.12) 0%, transparent 55%), radial-gradient(120% 90% at 0% 100%, rgba(100,158,132,.12) 0%, transparent 55%); } }
+:root[data-theme="dark"] { --glow-a: rgba(100,158,132,.16); --glow-b: rgba(138,125,179,.16); --glow-c: rgba(23,166,179,.08);
+  --card-grad: linear-gradient(160deg, rgba(35,54,62,.92) 0%, rgba(29,49,59,.92) 100%);
+  --kpi-tint: radial-gradient(120% 90% at 100% 0%, rgba(152,132,234,.12) 0%, transparent 55%), radial-gradient(120% 90% at 0% 100%, rgba(100,158,132,.12) 0%, transparent 55%); }
+body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(900px 600px at 92% -8%, var(--glow-b), transparent 60%),
+    radial-gradient(800px 560px at -6% 18%, var(--glow-a), transparent 60%),
+    radial-gradient(1000px 700px at 60% 110%, var(--glow-c), transparent 60%); }
+html, body { background-color: var(--bg); }
+body { background: transparent; }
+html { background: var(--bg); }
+.card { background: var(--card-grad); backdrop-filter: blur(6px); }
+.kpi { background: var(--kpi-tint), var(--card-grad); }
+.kpi:hover { box-shadow: 0 0 0 1px color-mix(in srgb, var(--sage) 45%, transparent), var(--shadow); }
+.share > i { background: linear-gradient(90deg, var(--s1), color-mix(in srgb, var(--s1) 55%, var(--sage))); }
+.funnel .bar > div { background: linear-gradient(90deg, var(--s1), var(--sage)); }
+.panel { background: linear-gradient(180deg, var(--surface-3), color-mix(in srgb, var(--surface-3) 70%, transparent)); }
+.tile { background: linear-gradient(150deg, var(--surface-2), color-mix(in srgb, var(--surface-2) 60%, rgba(138,125,179,.10))); }
+.modal-box { background: linear-gradient(160deg, var(--surface), color-mix(in srgb, var(--surface) 92%, rgba(138,125,179,.4))); }
+.filters { background: color-mix(in srgb, var(--bg) 70%, transparent); }
+.th { box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); }
+</style>
+</head>
+<body>
+
+<section id="login">
+  <form class="login-card" id="loginForm" autocomplete="on">
+    <div class="eyebrow">Meta Ads · Аналитика</div>
+    <h1>vidacode</h1>
+    <p>Введите пароль, чтобы открыть дашборд</p>
+    <input type="text" name="username" value="vidacode" autocomplete="username" hidden>
+    <input class="field" id="pw" type="password" placeholder="Пароль" autocomplete="current-password" autofocus>
+    <label class="check"><input type="checkbox" id="remember"> Запомнить на этом устройстве</label>
+    <button class="btn dark" type="submit" id="loginBtn">Открыть →</button>
+    <div class="err" id="loginErr"></div>
+  </form>
+</section>
+
+<section id="dash" class="hidden">
+  <div class="wrap">
+    <header class="top">
+      <div class="logo">vidacode <small>· Meta Ads</small></div>
+      <div class="sp"></div>
+      <div class="upd" id="updated"></div>
+      <button class="btn icon-btn" id="themeBtn" title="Светлая / тёмная тема" aria-label="Сменить тему">
+        <svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg>
+      </button>
+      <button class="btn" id="logoutBtn">Выйти</button>
+    </header>
+
+    <div class="filters">
+      <div class="period">
+        <button class="btn dark" id="periodBtn" aria-haspopup="true"></button>
+        <div class="pop hidden" id="periodPop"></div>
+      </div>
+      <select class="sel" id="fSvc" aria-label="Услуга"></select>
+      <select class="sel" id="fGoal" aria-label="Цель"></select>
+      <button class="btn sm hidden" id="resetBtn">Сбросить фильтры ×</button>
+      <div class="sp"></div>
+    </div>
+
+    <!-- 01 СВОДКА -->
+    <section class="block">
+      <div class="eyebrow">01 / Сводка</div>
+      <h2 class="sec">Общие показатели</h2>
+      <p class="lead-txt" id="sumLead"></p>
+      <div class="kpis" id="kpis"></div>
+      <div class="card">
+        <div class="card-hd">
+          <h3>Разбивка по</h3>
+          <select class="sel" id="dimSel" aria-label="Разбивка"></select>
+          <span class="ctl-label">и</span>
+          <select class="sel" id="dimSel2" aria-label="Второй разрез"></select><button class="btn icon-btn sm clr hidden" id="dimClr" type="button" title="Убрать второй разрез" aria-label="Убрать второй разрез">✕</button>
+          <div class="sp"></div>
+          <div id="dimFilter"></div>
+          <div class="colpick"><button class="btn sm" id="colBtn" type="button">Колонки ▾</button><div class="pop hidden" id="colPop"></div></div>
+        </div>
+        <div class="card-hd" style="padding-top:6px">
+          <span class="note" style="margin:0" id="dimNote"></span>
+        </div>
+        <div class="card-bd"><div class="tbl-scroll"><table class="bd-table" id="dimTbl"><thead></thead><tbody></tbody><tfoot></tfoot></table></div></div>
+      </div>
+    </section>
+
+    <!-- 02 ДИНАМИКА -->
+    <section class="block">
+      <div class="eyebrow">02 / Динамика</div>
+      <h2 class="sec">Графики</h2>
+      <p class="lead-txt">Выберите метрику и до двух разрезов: возраст × пол, плейсмент × устройство, услуга × возраст и т. д.</p>
+      <div class="card">
+        <div class="card-hd">
+          <span class="ctl-label">Метрика</span><select class="sel" id="metSel" aria-label="Метрика"></select>
+          <span class="ctl-label" style="margin-left:8px">Разрез</span><select class="sel" id="splitSel" aria-label="Разрез"></select>
+          <span class="ctl-label">и</span><select class="sel" id="splitSel2" aria-label="Второй разрез"></select><button class="btn icon-btn sm clr hidden" id="splitClr" type="button" title="Убрать второй разрез" aria-label="Убрать второй разрез">✕</button>
+          <div class="sp"></div>
+          <div class="legend" id="legend"></div>
+        </div>
+        <div class="card-bd">
+          <div class="charts" id="charts">
+            <div><div class="chart" id="chMain"></div></div>
+            <div id="sideWrap"><div class="note" id="sideTitle" style="margin:0 0 8px"></div><div class="hbars" id="side"></div></div>
+          </div>
+          <div class="note" id="chartNote"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 03 СТРУКТУРА -->
+    <section class="block">
+      <div class="eyebrow">03 / Рекламный кабинет</div>
+      <h2 class="sec">Кампании</h2>
+      <p class="lead-txt" id="treeLead"></p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;align-items:center">
+        <div class="toggle" id="stToggle"></div>
+        <input class="field" type="search" id="treeQ" placeholder="Поиск: кампания, аудитория, креатив" style="width:300px">
+        <div class="sp" style="flex:1"></div>
+        <span class="ctl-label">Сортировка</span><select class="sel" id="treeSort"></select>
+      </div>
+      <div class="card tree" id="tree"></div>
+    </section>
+
+    <p class="note" id="note"></p>
+  </div>
+</section>
+
+<div class="modal hidden" id="modal" role="dialog" aria-modal="true"></div>
+<div class="tooltip hidden" id="tip"></div>
+
+<script>
+'use strict';
+/* =============== утилиты =============== */
+const $ = (s, r = document) => r.querySelector(s);
+const SVGNS = 'http://www.w3.org/2000/svg';
+function h(tag, attrs = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v == null || v === false) continue;
+    if (k === 'class') e.className = v;
+    else if (k === 'text') e.textContent = v;
+    else if (k === 'style') e.style.cssText = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v);
+  }
+  for (const k of kids.flat()) if (k != null && k !== false) e.append(k.nodeType ? k : document.createTextNode(String(k)));
+  return e;
+}
+function s(tag, attrs = {}) { const e = document.createElementNS(SVGNS, tag); for (const [k, v] of Object.entries(attrs)) if (v != null) e.setAttribute(k, v); return e; }
+const caretSvg = () => { const v = s('svg', { viewBox: '0 0 10 10' }); v.append(s('path', { d: 'M2 0.5 L8.5 5 L2 9.5 Z', fill: 'currentColor' })); return v; };
+const store = {
+  get(k) { try { return localStorage.getItem(k) ?? sessionStorage.getItem(k); } catch { return null; } },
+  set(k, v, persist) { try { (persist ? localStorage : sessionStorage).setItem(k, v); } catch {} },
+  del(k) { try { localStorage.removeItem(k); sessionStorage.removeItem(k); } catch {} },
+  persisted(k) { try { return !!localStorage.getItem(k); } catch { return false; } },
+};
+const addDays = (ymd, n) => { const d = new Date(ymd + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const daysBetween = (a, b) => Math.round((new Date(b) - new Date(a)) / 864e5) + 1;
+const b64 = (str) => Uint8Array.from(atob(str), (c) => c.charCodeAt(0));
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const div = (a, b) => (b ? a / b : null);
+
+let CUR = 'EUR';
+const nf0 = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 0 });
+const nf1 = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 });
+const ok = (v) => v != null && isFinite(v);
+const fmt = {
+  int: (v) => ok(v) ? nf0.format(v) : '—',
+  money: (v) => ok(v) ? new Intl.NumberFormat('ru-RU', { style: 'currency', currency: CUR, maximumFractionDigits: Math.abs(v) < 100 ? 2 : 0 }).format(v) : '—',
+  money0: (v) => ok(v) ? new Intl.NumberFormat('ru-RU', { style: 'currency', currency: CUR, maximumFractionDigits: 0 }).format(v) : '—',
+  pct: (v) => ok(v) ? nf1.format(v * 100) + '%' : '—',
+  pct2: (v) => ok(v) ? new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 }).format(v * 100) + '%' : '—',
+  short: (v) => !ok(v) ? '—' : Math.abs(v) >= 1e6 ? nf1.format(v / 1e6) + ' млн' : Math.abs(v) >= 1e4 ? nf1.format(v / 1e3) + ' тыс' : nf0.format(v),
+  date: (ymd) => new Date(ymd + 'T00:00:00Z').toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', timeZone: 'UTC' }).replace('.', ''),
+  dateLong: (ymd) => new Date(ymd + 'T00:00:00Z').toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'long', timeZone: 'UTC' }),
+};
+const STATUS = {
+  ACTIVE: ['Активно', 'on'], PAUSED: ['Пауза', ''], CAMPAIGN_PAUSED: ['Кампания на паузе', ''], ADSET_PAUSED: ['Ад-сет на паузе', ''],
+  DISAPPROVED: ['Отклонено', 'warn'], WITH_ISSUES: ['Ошибки', 'warn'], PENDING_REVIEW: ['На проверке', ''], IN_PROCESS: ['Обработка', ''],
+  ARCHIVED: ['Архив', ''], DELETED: ['Удалено', ''], PENDING_BILLING_INFO: ['Проблема с оплатой', 'warn'], PREAPPROVED: ['Одобрено', ''],
+};
+
+/* =============== метрики =============== */
+const HAS_K = () => !!(D && D.kommo && D.kommo.enabled);
+const MET = {
+  spend:  { l: 'Расход', f: () => fmt.money, axis: () => fmt.money0 },
+  impr:   { l: 'Показы', f: () => fmt.int, axis: () => fmt.short },
+  cpm:    { l: 'CPM', f: () => fmt.money, calc: (m) => div(m.spend * 1000, m.impr), low: 1 },
+  clicks: { l: 'Клики (все)', hint: 'Все клики: по ссылке, профилю, лайки, раскрытие текста и т. д.', f: () => fmt.int },
+  link:   { l: 'Клики по ссылке', hint: 'Переходы по ссылке объявления: в WhatsApp, на сайт, в форму', f: () => fmt.int },
+  ctr:    { l: 'CTR по ссылке', hint: 'Клики по ссылке ÷ показы. Только переходы (WhatsApp, сайт, форма), без лайков и открытия профиля', f: () => fmt.pct2, calc: (m) => div(m.link, m.impr), axis: () => fmt.pct },
+  cpc:    { l: 'CPC по ссылке', hint: 'Расход ÷ клики по ссылке', f: () => fmt.money, calc: (m) => div(m.spend, m.link), low: 1 },
+  conv:   { l: 'Переписки', f: () => fmt.int },
+  cpconv: { l: 'Цена переписки', f: () => fmt.money, calc: (m) => div(m.spend, m.conv), low: 1 },
+  lead:   { l: 'Лиды (формы)', f: () => fmt.int },
+  cplead: { l: 'Цена лида', f: () => fmt.money, calc: (m) => div(m.spend, m.lead), low: 1 },
+  fol:    { l: 'Подписчики', f: () => fmt.int },
+  cpfol:  { l: 'Цена подписчика', f: () => fmt.money, calc: (m) => div(m.spend, m.fol), low: 1 },
+  pv:     { l: 'Посещения профиля IG', hint: 'Сколько раз открыли профиль Instagram после взаимодействия с рекламой', f: () => fmt.int },
+  cppv:   { l: 'Цена посещения профиля', f: () => fmt.money, calc: (m) => div(m.spend, m.pv), low: 1 },
+  kl:     { l: 'Лиды CRM', f: () => fmt.int, crm: 1 },
+  cpkl:   { l: 'Цена лида CRM', f: () => fmt.money, calc: (m) => div(m.spend, m.kl), low: 1, crm: 1 },
+  kq:     { l: 'Квал. лиды CRM', f: () => fmt.int, crm: 1 },
+  kw:     { l: 'Продажи CRM', f: () => fmt.int, crm: 1 },
+  cpkw:   { l: 'Цена продажи', f: () => fmt.money, calc: (m) => div(m.spend, m.kw), low: 1, crm: 1 },
+  kr:     { l: 'Выручка CRM', f: () => fmt.money0, crm: 1 },
+};
+const val = (m, k) => (MET[k].calc ? MET[k].calc(m) : m[k]);
+const RESULT_UNIT = { conv: 'перепис.', lead: 'лидов', link: 'кликов', fol: 'подпис.', clicks: 'кликов', impr: 'показов', pv: 'посещ.' };
+const z = () => ({ spend: 0, impr: 0, clicks: 0, link: 0, conv: 0, repl: 0, lead: 0, fol: 0, pv: 0, kl: 0, kq: 0, kw: 0, kr: 0 });
+function addM(m, r, o) { m.spend += r[o]; m.impr += r[o + 1]; m.clicks += r[o + 2]; m.link += r[o + 3]; m.conv += r[o + 4]; m.repl += r[o + 5]; m.lead += r[o + 6]; m.fol += r[o + 7]; m.pv += r[o + 8] || 0; }
+function addK(m, l) { m.kl++; if (l[4] === 1 || l[4] === 2) m.kq++; if (l[4] === 2) { m.kw++; m.kr += l[5] || 0; } }
+
+/* =============== расшифровка =============== */
+async function decrypt(enc, password) {
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64(enc.salt), iterations: enc.iter, hash: 'SHA-256' },
+    base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  const buf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(enc.iv) }, key, b64(enc.ct));
+  return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
+}
+
+/* =============== состояние =============== */
+let D = null;
+const S = {
+  from: null, to: null, preset: 30, svc: 'all', goal: 'all',
+  d1: 'svc', d2: 'none', dimSort: { k: 'spend', d: -1 },
+  met: 'spend', s1: 'none', s2: 'none',
+  st: 'all', tq: '', tsort: 'spend', openC: new Set(), openA: new Set(),
+};
+const goalLabel = (k) => D.goals[k]?.l || k;
+
+function passCamp(cid, ign) {
+  const c = D.campaigns[cid]; if (!c) return false;
+  if (S.svc !== 'all' && !ign?.svc && c.svc !== S.svc) return false;
+  if (S.goal !== 'all' && !ign?.goal && c.goal !== S.goal) return false;
+  return true;
+}
+const filtersOn = (ign) => (S.svc !== 'all' && !ign?.svc) || (S.goal !== 'all' && !ign?.goal);
+const leadCamp = (l) => l[3] || (l[2] && D.adsets[l[2]]?.c) || (l[1] && D.ads[l[1]]?.c) || null;
+
+function compute(from, to, full = true) {
+  const tot = z(), day = {}, camp = {}, adset = {}, ad = {};
+  const g = (o, k) => (o[k] ||= z());
+  for (const r of D.rows) {
+    if (r[0] < from || r[0] > to) continue;
+    const a = D.ads[r[1]]; if (!a || !passCamp(a.c)) continue;
+    addM(tot, r, 2);
+    if (!full) continue;
+    addM(g(day, r[0]), r, 2); addM(g(camp, a.c), r, 2); addM(g(adset, a.as), r, 2); addM(g(ad, r[1]), r, 2);
+  }
+  if (HAS_K()) for (const l of D.kommo.leads) {
+    if (l[0] < from || l[0] > to) continue;
+    const c = leadCamp(l);
+    if (c ? !passCamp(c) : filtersOn()) continue;
+    addK(tot, l);
+    if (!full) continue;
+    addK(g(day, l[0]), l);
+    if (c) addK(g(camp, c), l);
+    if (l[2]) addK(g(adset, l[2]), l);
+    if (l[1]) addK(g(ad, l[1]), l);
+  }
+  return { tot, day, camp, adset, ad };
+}
+
+/* =============== измерения (разрезы) =============== */
+// src: 'c' — из названия кампании (работает с любыми данными, включая CRM);
+//      'ag' — демография возраст×пол; 'pd' — плейсмент×устройство (из Meta breakdowns, по кампаниям)
+const DIM = {
+  svc:    { l: 'Услуга', src: 'c', get: (c) => c.svc },
+  goal:   { l: 'Цель', src: 'c', get: (c) => goalLabel(c.goal) },
+  aud:    { l: 'Тип аудитории', src: 'c', get: (c) => c.aud },
+  plat:   { l: 'Площадка (из названия)', src: 'c', get: (c) => c.plat },
+  bud:    { l: 'Тип бюджета', src: 'c', get: (c) => c.bud },
+  ndev:   { l: 'Устройства (из названия)', src: 'c', get: (c) => c.dev },
+  camp:   { l: 'Кампания', src: 'c', get: (c) => c.n },
+  age:    { l: 'Возраст', src: 'ag', i: 2 },
+  gender: { l: 'Пол', src: 'ag', i: 3 },
+  placement: { l: 'Плейсмент', src: 'pd', i: 2 },
+  device: { l: 'Устройство', src: 'pd', i: 3 },
+};
+const DEMO_LABEL = {
+  gender: { male: 'Мужчины', female: 'Женщины', unknown: 'Не указан' },
+  device: { iphone: 'iPhone', ipad: 'iPad', android_smartphone: 'Android', android_tablet: 'Android-планшет', desktop: 'Компьютер', ipod: 'iPod', other: 'Другое' },
+};
+const demoLabel = (d, v) => DEMO_LABEL[d]?.[v] || (d === 'placement'
+  ? String(v).replace('instagram', 'Instagram').replace('facebook', 'Facebook').replace('audience_network', 'Audience Network').replace('messenger', 'Messenger').replace('threads', 'Threads').replace(/_/g, ' ')
+  : String(v));
+const demoSrc = (dims) => [...new Set(dims.filter(Boolean).map((d) => DIM[d].src).filter((x) => x !== 'c'))];
+const compatible = (a, b) => !a || !b || a === 'none' || b === 'none' || (a !== b && demoSrc([a, b]).length <= 1);
+const hasDemo = (src) => !!D.demo?.[src]?.length;
+
+/** Агрегирует метрики по 1–2 разрезам. Возвращает { groups: Map key → {parts, m, day?}, crm: bool, src } */
+function aggregate(dims, from, to, withDay = false, ign = null) {
+  dims = dims.filter(Boolean);
+  const srcs = demoSrc(dims), src = srcs[0] || 'rows';
+  const groups = new Map();
+  const put = (parts, d) => {
+    const key = parts.join('\u0000');
+    let g = groups.get(key);
+    if (!g) { g = { parts, m: z(), day: {} }; groups.set(key, g); }
+    return withDay ? [g.m, (g.day[d] ||= z())] : [g.m];
+  };
+  const campVal = (dim, cid) => { const c = D.campaigns[cid]; return (c && DIM[dim].get(c)) || '— не указано'; };
+  if (src === 'rows') {
+    for (const r of D.rows) {
+      if (r[0] < from || r[0] > to) continue;
+      const a = D.ads[r[1]]; if (!a || !passCamp(a.c, ign)) continue;
+      for (const m of put(dims.map((d) => campVal(d, a.c)), r[0])) addM(m, r, 2);
+    }
+    if (HAS_K()) for (const l of D.kommo.leads) {
+      if (l[0] < from || l[0] > to) continue;
+      const c = leadCamp(l);
+      if (c ? !passCamp(c, ign) : filtersOn(ign)) continue;
+      const parts = c ? dims.map((d) => campVal(d, c)) : dims.map((_, i) => (i === 0 ? 'Без атрибуции (CRM)' : '—'));
+      for (const m of put(parts, l[0])) addK(m, l);
+    }
+  } else if (hasDemo(src)) {
+    for (const r of D.demo[src]) {
+      if (r[0] < from || r[0] > to || !passCamp(r[1], ign)) continue;
+      const parts = dims.map((d) => (DIM[d].src === 'c' ? campVal(d, r[1]) : demoLabel(d, r[DIM[d].i])));
+      for (const m of put(parts, r[0])) addM(m, r, 4);
+    }
+  }
+  return { groups, crm: src === 'rows' && HAS_K(), src, ok: src === 'rows' || hasDemo(src) };
+}
+
+function fillDimSelects(sel1, sel2, v1, v2, withNone) {
+  const opts1 = (withNone ? [['none', 'Без разреза']] : []).concat(Object.entries(DIM).map(([k, d]) => [k, d.l]));
+  fillSelect(sel1, opts1, v1);
+  sel2.textContent = '';
+  sel2.append(h('option', { value: 'none', text: v2 === 'none' ? '+ второй разрез' : '× Убрать второй разрез' }));
+  for (const [k, d] of Object.entries(DIM)) {
+    const ok2 = v1 !== 'none' && compatible(v1, k);
+    sel2.append(h('option', { value: k, text: ok2 || k === v1 ? d.l : `${d.l} (недоступно в паре)`, disabled: ok2 ? null : '' }));
+  }
+  sel2.value = v2; sel2.disabled = v1 === 'none';
+  const clr = sel2.nextElementSibling;
+  if (clr && clr.classList.contains('clr')) clr.classList.toggle('hidden', v2 === 'none');
+}
+
+/* =============== тултип =============== */
+const tip = $('#tip');
+function showTip(ev, title, rows) {
+  tip.textContent = '';
+  tip.append(h('div', { class: 't', text: title }));
+  for (const r of rows) {
+    const i = h('i'); i.style.background = r.color || 'transparent';
+    tip.append(h('div', { class: 'r' }, i, h('b', { class: 'num', text: r.value }), h('span', { text: r.name })));
+  }
+  tip.classList.remove('hidden');
+  const pad = 14, w = tip.offsetWidth, hh = tip.offsetHeight;
+  let x = ev.clientX + pad, y = ev.clientY + pad;
+  if (x + w > innerWidth - 8) x = ev.clientX - w - pad;
+  if (y + hh > innerHeight - 8) y = ev.clientY - hh - pad;
+  tip.style.left = x + 'px'; tip.style.top = y + 'px';
+}
+const hideTip = () => tip.classList.add('hidden');
+
+/* =============== график (SVG) =============== */
+function niceMax(v) {
+  if (!v || v <= 0) return 1;
+  const p = 10 ** Math.floor(Math.log10(v));
+  for (const f of [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]) if (f * p >= v - 1e-12) return f * p;
+  return 10 * p;
+}
+function drawChart(el, { dates, series, type, fmtY, fmtV }) {
+  el.textContent = '';
+  const vals = series.flatMap((x) => x.values).filter(ok);
+  if (!dates.length || !vals.length || Math.max(...vals) === 0) { el.append(h('div', { class: 'empty', text: 'Нет данных за выбранный период' })); return; }
+  const W = Math.max(280, el.clientWidth), H = el.clientHeight || 300;
+  const m = { t: 10, r: 10, b: 26, l: 62 }, iw = W - m.l - m.r, ih = H - m.t - m.b, n = dates.length;
+  const max = niceMax(Math.max(...vals)), step = iw / n;
+  const x = (i) => (type === 'bar' ? m.l + (i + 0.5) * step : m.l + (n === 1 ? iw / 2 : (i * iw) / (n - 1)));
+  const y = (v) => m.t + ih - (v / max) * ih;
+  const svg = s('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'img' });
+  for (let k = 0; k <= 4; k++) {
+    const v = (max * k) / 4, yy = Math.round(y(v)) + 0.5;
+    svg.append(s('line', { x1: m.l, x2: W - m.r, y1: yy, y2: yy, class: 'gl' }));
+    const t = s('text', { x: m.l - 10, y: yy + 4, 'text-anchor': 'end', class: 'ax num' }); t.textContent = fmtY(v, max); svg.append(t);
+  }
+  const every = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(iw / 72))));
+  for (let i = 0; i < n; i += every) { const t = s('text', { x: x(i), y: H - 6, 'text-anchor': 'middle', class: 'ax' }); t.textContent = fmt.date(dates[i]); svg.append(t); }
+  const bars = [];
+  if (type === 'bar') {
+    const bw = Math.max(1, step - Math.max(2, Math.min(6, step * 0.3))), col = series[0].color;
+    series[0].values.forEach((v, i) => {
+      if (!v) { bars.push(null); return; }
+      const x0 = x(i) - bw / 2, y0 = y(v), hg = m.t + ih - y0, r = Math.min(4, bw / 2, hg);
+      const p = s('path', { d: `M${x0},${m.t + ih}V${y0 + r}Q${x0},${y0} ${x0 + r},${y0}H${x0 + bw - r}Q${x0 + bw},${y0} ${x0 + bw},${y0 + r}V${m.t + ih}Z`, fill: col });
+      svg.append(p); bars.push(p);
+    });
+  } else {
+    for (const ser of series) {
+      let d = '', pen = false;
+      ser.values.forEach((v, i) => { if (!ok(v)) { pen = false; return; } d += `${pen ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`; pen = true; });
+      svg.append(s('path', { d, fill: 'none', stroke: ser.color, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+    }
+  }
+  const cross = s('line', { y1: m.t, y2: m.t + ih, stroke: 'var(--text-3)', 'stroke-width': 1, 'stroke-dasharray': '3 3', visibility: 'hidden' });
+  svg.append(cross);
+  const dots = series.map((ser) => { const c = s('circle', { r: 4, fill: ser.color, stroke: 'var(--surface)', 'stroke-width': 2, visibility: 'hidden' }); svg.append(c); return c; });
+  const hit = s('rect', { x: m.l - 6, y: m.t, width: iw + 12, height: ih, fill: 'transparent' });
+  const at = (i, ev) => {
+    cross.setAttribute('x1', x(i)); cross.setAttribute('x2', x(i)); cross.setAttribute('visibility', type === 'bar' ? 'hidden' : 'visible');
+    bars.forEach((b, j) => b && b.setAttribute('opacity', j === i ? 1 : 0.5));
+    series.forEach((ser, k) => {
+      const v = ser.values[i];
+      if (type !== 'bar' && ok(v)) { dots[k].setAttribute('cx', x(i)); dots[k].setAttribute('cy', y(v)); dots[k].setAttribute('visibility', 'visible'); }
+      else dots[k].setAttribute('visibility', 'hidden');
+    });
+    const rows = series.map((ser) => ({ name: ser.name, color: ser.color, value: fmtV(ser.values[i]), v: ser.values[i] }));
+    if (rows.length > 2) rows.sort((a, b) => (b.v ?? -1) - (a.v ?? -1));
+    showTip(ev, fmt.dateLong(dates[i]), rows);
+  };
+  hit.addEventListener('pointermove', (ev) => {
+    const r = svg.getBoundingClientRect(), px = ev.clientX - r.left - m.l;
+    const i = type === 'bar' ? Math.floor(px / step) : Math.round((px / iw) * (n - 1));
+    at(Math.max(0, Math.min(n - 1, i)), ev);
+  });
+  hit.addEventListener('pointerleave', () => { hideTip(); cross.setAttribute('visibility', 'hidden'); dots.forEach((d) => d.setAttribute('visibility', 'hidden')); bars.forEach((b) => b && b.setAttribute('opacity', 1)); });
+  svg.append(hit);
+  el.append(svg);
+}
+
+/* =============== 01 сводка =============== */
+function kpiList() {
+  const k = ['spend', 'impr', 'cpm', 'link', 'ctr', 'cpc', 'conv', 'cpconv', 'lead', 'cplead', 'fol', 'cpfol', 'pv', 'cppv'];
+  if (HAS_K()) k.push('kl', 'cpkl', 'kq', 'kw', 'cpkw', 'kr');
+  return k.filter((x) => MET[x]);
+}
+function renderKpis(cur, prev) {
+  const box = $('#kpis'); box.textContent = '';
+  kpiList().forEach((k, i) => {
+    const M = MET[k], v = val(cur, k), p = prev ? val(prev, k) : null;
+    let d = h('div', { class: 'd' }, prev ? '—' : h('span', { class: 'dl0', text: 'нет данных для сравнения' }));
+    if (prev && ok(v) && p) {
+      const ch = (v - p) / p, neutral = k === 'spend' || Math.abs(ch) < 0.005;
+      const good = M.low ? ch < 0 : ch > 0;
+      d = h('div', { class: 'd num ' + (neutral ? '' : good ? 'good' : 'bad'), title: 'к предыдущему периоду такой же длины' }, `${ch >= 0 ? '↑' : '↓'} ${nf1.format(Math.abs(ch) * 100)}%`, h('span', { class: 'dl', text: ' к пред. периоду' }));
+    }
+    box.append(h('div', { class: 'card kpi' },
+      h('div', { class: 'n num', text: String(i + 1).padStart(2, '0') }), h('div', { class: 'l', text: M.l, title: M.hint || null }),
+      h('div', { class: 'v num', text: M.f()(v) }), d));
+  });
+}
+
+const DEFAULT_COLS = ['spend', 'impr', 'cpm', 'link', 'ctr', 'cpc', 'conv', 'cpconv', 'lead', 'cplead', 'fol', 'pv', 'kl', 'cpkl', 'kw', 'cpkw'];
+let COLS = (() => { try { const v = JSON.parse(localStorage.getItem('dim_cols')); if (Array.isArray(v) && v.length) return v; } catch {} return DEFAULT_COLS; })();
+const saveCols = () => { try { localStorage.setItem('dim_cols', JSON.stringify(COLS)); } catch {} };
+function dimCols(crm) {
+  return Object.keys(MET).filter((k) => COLS.includes(k) && (!MET[k].crm || crm));
+}
+function renderColPop() {
+  const pop = $('#colPop'); pop.textContent = '';
+  for (const [k, m] of Object.entries(MET)) {
+    if (!m || (m.crm && !HAS_K())) continue;
+    const cb = h('input', { type: 'checkbox', checked: COLS.includes(k) ? '' : null });
+    cb.addEventListener('change', () => { COLS = cb.checked ? [...COLS, k] : COLS.filter((x) => x !== k); if (!COLS.length) COLS = ['spend']; saveCols(); renderDim(LAST); });
+    pop.append(h('label', {}, cb, m.l));
+  }
+  pop.append(h('div', { class: 'acts' },
+    h('button', { class: 'btn sm', type: 'button', text: 'По умолчанию', onclick: () => { COLS = DEFAULT_COLS; saveCols(); renderColPop(); renderDim(LAST); } }),
+    h('button', { class: 'btn sm', type: 'button', text: 'Все', onclick: () => { COLS = Object.keys(MET); saveCols(); renderColPop(); renderDim(LAST); } })));
+}
+$('#colBtn').addEventListener('click', (e) => { e.stopPropagation(); renderColPop(); $('#colPop').classList.toggle('hidden'); });
+$('#colPop').addEventListener('click', (e) => e.stopPropagation());
+document.addEventListener('click', () => $('#colPop').classList.add('hidden'));
+function scrollHint() {
+  const w = $('#dimTbl').parentElement;
+  w.classList.toggle('more-right', w.scrollWidth - w.clientWidth - w.scrollLeft > 4);
+}
+function renderDim(r) {
+  const dims = [S.d1, S.d2 !== 'none' ? S.d2 : null].filter(Boolean);
+  // Фильтр по услуге/цели не прячет строки своей же разбивки — выбранная строка подсвечивается, остальные видны
+  const ign = { svc: dims.includes('svc'), goal: dims.includes('goal') };
+  const ag = aggregate(dims, S.from, S.to, false, ign);
+  const cols = dimCols(ag.crm);
+  const isSel = (row) => dims.some((dm, i) => (dm === 'svc' && S.svc !== 'all' && row.parts[i] === S.svc) || (dm === 'goal' && S.goal !== 'all' && row.parts[i] === goalLabel(S.goal)));
+  const tot = z(); for (const g of ag.groups.values()) for (const f in tot) tot[f] += g.m[f];
+  const totSpend = tot.spend || 1;
+  const rows = [...ag.groups.values()];
+  const { k, d } = S.dimSort;
+  rows.sort((a, b) => (k === 'name' ? a.parts.join(' ').localeCompare(b.parts.join(' '), 'ru', { numeric: true }) * d
+    : ((val(a.m, k) ?? -Infinity) - (val(b.m, k) ?? -Infinity)) * d));
+  const thead = $('#dimTbl thead'), tbody = $('#dimTbl tbody'), tfoot = $('#dimTbl tfoot');
+  thead.textContent = tbody.textContent = tfoot.textContent = '';
+  const th = (key, label) => h('th', { class: S.dimSort.k === key ? 'on' : '', title: MET[key]?.hint || null, text: label + (S.dimSort.k === key ? (d > 0 ? ' ↑' : ' ↓') : ''),
+    onclick: () => { S.dimSort = { k: key, d: S.dimSort.k === key ? -S.dimSort.d : key === 'name' ? 1 : -1 }; renderDim(r); } });
+  const th0 = th('name', DIM[dims[0]].l); th0.classList.add('dimc');
+  thead.append(h('tr', {}, th0, dims[1] ? h('th', { style: 'text-align:left', text: DIM[dims[1]].l }) : null,
+    h('th', { text: 'Доля расхода' }), cols.map((c) => th(c, MET[c].l))));
+  for (const row of rows) {
+    const bar = h('div', { class: 'share' }, h('i', { style: `width:${(row.m.spend / totSpend) * 100}%` }));
+    const tr = h('tr', {}, h('td', { class: 'dimc' }, h('div', { class: 'bd-name' }, h('b', { text: row.parts[0], title: row.parts[0] }))),
+      dims[1] ? h('td', { style: 'text-align:left', text: row.parts[1] }) : null,
+      h('td', {}, h('span', { class: 'num', style: 'margin-right:10px;color:var(--text-2)', text: fmt.pct(row.m.spend / totSpend) }), bar),
+      cols.map((c) => h('td', { class: 'num', text: MET[c].f()(val(row.m, c)) })));
+    if (isSel(row)) tr.classList.add('sel');
+    tr.addEventListener('click', () => pickDimRow(dims, row.parts));
+    tbody.append(tr);
+  }
+  const span = cols.length + dims.length + 1;
+  if (!ag.ok) tbody.append(h('tr', {}, h('td', { colspan: span, style: 'text-align:left;color:var(--text-3)', text: 'Нет демографических данных — обновите выгрузку (запустите workflow).' })));
+  else if (!rows.length) tbody.append(h('tr', {}, h('td', { colspan: span, style: 'text-align:left;color:var(--text-3)', text: 'Нет данных за выбранный период' })));
+  tfoot.append(h('tr', {}, h('td', { class: 'dimc', text: 'Итого' }), dims[1] ? h('td') : null, h('td'), cols.map((c) => h('td', { class: 'num', text: MET[c].f()(val(tot, c)) }))));
+  requestAnimationFrame(scrollHint);
+  const fb = $('#dimFilter'); fb.textContent = '';
+  const active = [S.svc !== 'all' ? S.svc : null, S.goal !== 'all' ? goalLabel(S.goal) : null].filter(Boolean);
+  if (active.length) fb.append(h('button', { class: 'btn sm fchip', type: 'button', title: 'Снять фильтр', onclick: () => { S.svc = S.goal = 'all'; $('#fSvc').value = $('#fGoal').value = 'all'; update(); } }, `Фильтр: ${active.join(' · ')}`, h('b', { text: ' ✕' })));
+  $('#dimNote').textContent = ag.src !== 'rows' ? 'Демографию Meta отдаёт без привязки к сделкам, поэтому колонки CRM скрыты. Таблица листается вправо.' : 'Нажмите на строку, чтобы отфильтровать весь дашборд, повторный клик снимает фильтр. Таблица листается вправо, лишние колонки скрываются кнопкой «Колонки».';
+}
+function pickDimRow(dims, parts) {
+  let changed = false;
+  dims.forEach((dm, i) => {
+    const v = parts[i];
+    if (dm === 'svc' && v !== '— не указано') { S.svc = S.svc === v ? 'all' : v; $('#fSvc').value = S.svc; changed = true; }
+    if (dm === 'goal') { const g = Object.entries(D.goals).find(([, x]) => x.l === v); if (g) { S.goal = S.goal === g[0] ? 'all' : g[0]; $('#fGoal').value = S.goal; changed = true; } }
+    if (dm === 'camp') { const c = Object.entries(D.campaigns).find(([, x]) => x.n === v); if (c) { S.openC.add(c[0]); S.tq = v; $('#treeQ').value = v; } }
+  });
+  if (!changed && dims.includes('camp')) $('#tree').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  update();
+}
+
+/* =============== 02 графики =============== */
+function renderCharts(r) {
+  const dates = []; for (let d = S.from; d <= S.to; d = addDays(d, 1)) dates.push(d);
+  const M = MET[S.met], colors = [css('--s1'), css('--s2'), css('--s3'), css('--s4')], other = css('--s-other');
+  const ratio = !!M.calc;
+  const axis = M.axis ? M.axis() : (_, max) => (M.f() === fmt.money && max < 50 ? fmt.money(_) : M.f() === fmt.money ? fmt.money0(_) : fmt.short(_));
+  const lg = $('#legend'); lg.textContent = '';
+  const dims = S.s1 === 'none' ? [] : [S.s1, S.s2 !== 'none' ? S.s2 : null].filter(Boolean);
+  const demoUsed = demoSrc(dims).length > 0;
+  let note = '';
+  let ag = null;
+  if (dims.length) {
+    if (M.crm && demoUsed) note = 'Метрики CRM нельзя разбить по демографии: Kommo не знает пол, возраст и плейсмент. Показан общий график.';
+    else { ag = aggregate(dims, S.from, S.to, true); if (!ag.ok) { note = 'Нет демографических данных — обновите выгрузку (запустите workflow).'; ag = null; } }
+  }
+  $('#chartNote').textContent = note;
+  $('#charts').classList.toggle('solo', !ag);
+  $('#sideWrap').classList.toggle('hidden', !ag);
+  if (!ag) {
+    const values = dates.map((d) => { const m = r.day[d]; return m ? val(m, S.met) : (ratio ? null : 0); });
+    drawChart($('#chMain'), { type: ratio ? 'line' : 'bar', dates, fmtY: axis, fmtV: M.f(), series: [{ name: M.l, color: colors[0], values }] });
+    return;
+  }
+  const label = (g) => g.parts.join(' · ');
+  const groups = [...ag.groups.values()];
+  const bySpend = [...groups].sort((a, b) => b.m.spend - a.m.spend);
+  const top = bySpend.slice(0, 4), rest = bySpend.slice(4);
+  const colorOf = new Map(top.map((g, i) => [g, colors[i]]));
+  const pick = (g, d) => { const m = g.day[d]; return m ? val(m, S.met) : (ratio ? null : 0); };
+  const series = top.map((g) => ({ name: label(g), color: colorOf.get(g), values: dates.map((d) => pick(g, d)) }));
+  if (rest.length) series.push({ name: `Остальные (${rest.length})`, color: other, values: dates.map((d) => {
+    const m = z(); let any = false;
+    for (const g of rest) { const x = g.day[d]; if (x) { any = true; for (const f in m) m[f] += x[f]; } }
+    return any ? val(m, S.met) : (ratio ? null : 0);
+  }) });
+  for (const ser of series) { const i = h('i'); i.style.background = ser.color; lg.append(h('span', {}, i, ser.name)); }
+  drawChart($('#chMain'), { type: 'line', dates, fmtY: axis, fmtV: M.f(), series });
+
+  $('#sideTitle').textContent = `${M.l} за период · ${dims.map((d) => DIM[d].l.toLowerCase()).join(' × ')}`;
+  const side = $('#side'); side.textContent = '';
+  const items = groups.map((g) => ({ g, v: val(g.m, S.met) }));
+  const natural = dims.length === 1 && (dims[0] === 'age');
+  items.sort(natural ? (a, b) => label(a.g).localeCompare(label(b.g), 'ru', { numeric: true }) : (a, b) => (b.v ?? -1) - (a.v ?? -1));
+  const mx = Math.max(...items.map((x) => x.v || 0), 0) || 1;
+  for (const it of items.slice(0, 18)) {
+    const col = colorOf.get(it.g) || other, fill = h('div'); fill.style.width = `${((it.v || 0) / mx) * 100}%`; fill.style.background = col;
+    const sw = h('i'); sw.style.background = col;
+    const row = h('div', { class: 'hbar', tabindex: 0 }, h('div', { class: 'lb', title: label(it.g) }, sw, label(it.g)), h('div', { class: 'tr' }, fill), h('div', { class: 'vl num', text: M.f()(it.v) }));
+    const tipRows = () => [
+      { name: M.l, color: col, value: M.f()(it.v) },
+      { name: 'Расход', value: fmt.money(it.g.m.spend) }, { name: 'Показы', value: fmt.int(it.g.m.impr) },
+      { name: 'Переписки', value: fmt.int(it.g.m.conv) }, { name: 'Лиды', value: fmt.int(it.g.m.lead) }];
+    row.addEventListener('pointermove', (ev) => showTip(ev, label(it.g), tipRows()));
+    row.addEventListener('pointerleave', hideTip);
+    side.append(row);
+  }
+  if (items.length > 18) side.append(h('div', { class: 'note', text: `и ещё ${items.length - 18} — см. таблицу разбивки` }));
+}
+
+/* =============== 03 структура кабинета =============== */
+const isActive = (st) => st === 'ACTIVE';
+function resultOf(cid, m) {
+  const g = D.goals[D.campaigns[cid]?.goal] || { r: 'link' };
+  const k = g.r, n = m[k] || 0;
+  return { n, unit: RESULT_UNIT[k] || '', cost: k === 'impr' ? div(m.spend * 1000, m.impr) : div(m.spend, n), costLabel: k === 'impr' ? 'CPM' : 'за результат' };
+}
+function metricsBox(cid, m) {
+  const r = resultOf(cid, m);
+  return h('div', { class: 't-m' },
+    h('span', { class: 'num mu', text: fmt.money(m.spend) }),
+    h('span', { class: 'r' }, h('b', { class: 'num', text: fmt.int(r.n) }), h('span', { text: ' ' + r.unit })),
+    h('span', { class: 'num c', title: r.costLabel, text: fmt.money(r.cost) }));
+}
+function statusDot(st) { const c = STATUS[st]?.[1]; return h('span', { class: 'dot ' + (c || ''), title: STATUS[st]?.[0] || st }); }
+const AUD_SHORT = ['Возраст (рекомендация)', 'Возраст', 'Пол (рекомендация)', 'Пол', 'Гео', 'Интересы (рекомендация)', 'Интересы', 'Аудитории (рекомендация)', 'Аудитории'];
+const audShort = (tg) => {
+  const has = (k) => (tg || []).some(([x]) => x === k);
+  const parts = (tg || []).filter(([k]) => AUD_SHORT.includes(k)).map(([k, v]) => (k.startsWith('Пол') && v === 'Все' ? null : v)).filter(Boolean);
+  if (has('Advantage+ аудитория')) parts.push('Advantage+');
+  return parts.join(' · ');
+};
+
+function renderTree(r) {
+  const q = S.tq.toLowerCase(), act = S.st === 'active';
+  const matchAd = (id) => { const a = D.ads[id]; return (!act || isActive(a.s)) && (!q || a.n.toLowerCase().includes(q)); };
+  const adsByAs = {}; Object.keys(r.ad).forEach((id) => { const a = D.ads[id]; if (a) (adsByAs[a.as] ||= []).push(id); });
+  const asByC = {}; Object.keys(r.adset).forEach((id) => { const a = D.adsets[id]; if (a && r.adset[id].spend + r.adset[id].impr > 0) (asByC[a.c] ||= []).push(id); });
+  const sorter = (map, getCid) => (a, b) => {
+    if (S.tsort === 'result') return resultOf(getCid(b), map[b]).n - resultOf(getCid(a), map[a]).n;
+    if (S.tsort === 'cost') return (resultOf(getCid(a), map[a]).cost ?? Infinity) - (resultOf(getCid(b), map[b]).cost ?? Infinity);
+    if (S.tsort === 'name') return (D.campaigns[a]?.n || D.adsets[a]?.n || '').localeCompare(D.campaigns[b]?.n || D.adsets[b]?.n || '');
+    return map[b].spend - map[a].spend;
+  };
+  let camps = Object.keys(r.camp).filter((id) => D.campaigns[id] && (r.camp[id].spend + r.camp[id].impr) > 0);
+  camps = camps.filter((cid) => {
+    const c = D.campaigns[cid];
+    if (act && !isActive(c.s)) return false;
+    if (!q) return true;
+    if (c.n.toLowerCase().includes(q)) return true;
+    return (asByC[cid] || []).some((as) => D.adsets[as].n.toLowerCase().includes(q) || (adsByAs[as] || []).some(matchAd));
+  }).sort(sorter(r.camp, (id) => id));
+  const box = $('#tree'); box.textContent = '';
+  $('#treeLead').textContent = `${camps.length} ${plural(camps.length, 'кампания', 'кампании', 'кампаний')} · раскрывайте: увидите аудитории, дальше креативы`;
+  for (const cid of camps) {
+    const c = D.campaigns[cid], open = S.openC.has(cid);
+    const tags = h('div', { class: 'meta' }, h('span', { class: 'tag', text: c.svc }), h('span', { class: 'tag', text: goalLabel(c.goal) }), [c.aud, c.plat, c.bud, c.dev].filter(Boolean).join(' · '));
+    const row = h('div', { class: 'tree-row' + (open ? ' open' : ''), role: 'button', tabindex: 0, 'aria-expanded': String(open) },
+      h('span', { class: 'caret' }, caretSvg()), statusDot(c.s), h('div', { class: 't-name' }, h('div', { class: 'nm', text: c.n, title: c.n }), tags), metricsBox(cid, r.camp[cid]));
+    const toggle = () => { open ? S.openC.delete(cid) : S.openC.add(cid); renderTree(r); };
+    row.addEventListener('click', toggle); row.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+    box.append(row);
+    if (!open) continue;
+    const asList = (asByC[cid] || []).filter((as) => {
+      const a = D.adsets[as];
+      if (act && !isActive(a.s)) return false;
+      return !q || c.n.toLowerCase().includes(q) || a.n.toLowerCase().includes(q) || (adsByAs[as] || []).some(matchAd);
+    }).sort(sorter(r.adset, () => cid));
+    if (!asList.length) box.append(h('div', { class: 'panel', text: 'Нет аудиторий с показами за период' }));
+    for (const as of asList) {
+      const a = D.adsets[as], aopen = S.openA.has(as);
+      const arow = h('div', { class: 'tree-row lvl2' + (aopen ? ' open' : ''), role: 'button', tabindex: 0, 'aria-expanded': String(aopen) },
+        h('span', { class: 'caret' }, caretSvg()), statusDot(a.s),
+        h('div', { class: 't-name' }, h('div', { class: 'nm', text: a.n, title: a.n }), h('div', { class: 'meta', text: audShort(a.tg) })),
+        metricsBox(cid, r.adset[as]));
+      const t2 = () => { aopen ? S.openA.delete(as) : S.openA.add(as); renderTree(r); };
+      arow.addEventListener('click', t2); arow.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); t2(); } });
+      box.append(arow);
+      if (!aopen) continue;
+      const panel = h('div', { class: 'panel' });
+      const aud = h('div', { class: 'aud' });
+      for (const [k, v] of a.tg || []) aud.append(h('div', {}, h('span', { text: k }), v));
+      if (a.b) aud.append(h('div', {}, h('span', { text: 'Бюджет ад-сета' }), a.b));
+      panel.append(h('div', { class: 'eyebrow', style: 'margin-bottom:10px', text: 'Настройки аудитории' }), aud);
+      const ads = (adsByAs[as] || []).filter((id) => (!act || isActive(D.ads[id].s)) && (!q || c.n.toLowerCase().includes(q) || a.n.toLowerCase().includes(q) || matchAd(id)))
+        .sort((x, y) => r.ad[y].spend - r.ad[x].spend);
+      panel.append(h('div', { class: 'eyebrow', style: 'margin:4px 0 10px', text: `Креативы · ${ads.length}` }));
+      const chips = h('div', { class: 'chips' });
+      for (const id of ads) {
+        const ad = D.ads[id], res = resultOf(cid, r.ad[id]);
+        const th = h('div', { class: 'th' }); if (ad.th) th.style.backgroundImage = `url("${String(ad.th).replace(/"/g, '%22')}")`;
+        const chip = h('button', { class: 'chip', type: 'button', title: ad.n }, th,
+          h('div', { class: 'tx' }, statusDot(ad.s), ' ', ad.n, ' · ', h('b', { class: 'num', text: fmt.int(res.n) }), ` ${res.unit} · `, h('span', { class: 'num', text: fmt.money(res.cost) })));
+        chip.addEventListener('click', (e) => { e.stopPropagation(); openModal(id, r.ad[id]); });
+        chips.append(chip);
+      }
+      if (!ads.length) chips.append(h('span', { class: 'note', text: 'Нет креативов с показами за период' }));
+      panel.append(chips);
+      box.append(panel);
+    }
+  }
+  if (!camps.length) box.append(h('div', { class: 'tree-foot', text: 'Нет кампаний под выбранные фильтры' }));
+}
+const plural = (n, a, b, c) => { const m10 = n % 10, m100 = n % 100; return m10 === 1 && m100 !== 11 ? a : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? b : c; };
+
+/* =============== модалка креатива =============== */
+function openModal(id, m) {
+  const ad = D.ads[id], as = D.adsets[ad.as], c = D.campaigns[ad.c];
+  const box = $('#modal'); box.textContent = '';
+  const img = h('div', { class: 'modal-img' });
+  if (ad.vs) {
+    const v = h('video', { src: ad.vs, poster: ad.th || null, controls: '', playsinline: '', preload: 'metadata' });
+    v.style.cssText = 'width:100%;height:100%;max-height:calc(100vh - 48px);background:#0f1d24';
+    v.addEventListener('error', () => { if (ad.th) v.replaceWith(h('img', { src: ad.th, alt: ad.n, referrerpolicy: 'no-referrer' })); });
+    img.append(v);
+  } else if (ad.th) { const im = h('img', { src: ad.th, alt: ad.n, referrerpolicy: 'no-referrer' }); im.addEventListener('error', () => { im.replaceWith(h('div', { class: 'ph', text: 'Превью недоступно (ссылка Meta устарела — обновится при следующей выгрузке)' })); }); img.append(im); }
+  else img.append(h('div', { class: 'ph', text: 'Нет превью' }));
+  const typeL = { VIDEO: 'Видео', PHOTO: 'Фото', SHARE: 'Пост', STATUS: 'Пост' }[ad.ty];
+  if (typeL) img.append(h('span', { class: 'tag tg', text: typeL }));
+  const goalR = D.goals[c?.goal]?.r;
+  const keys = ['spend', 'impr', 'cpm', 'clicks', 'link', 'ctr', 'cpc'];
+  if (m.conv || goalR === 'conv') keys.push('conv', 'cpconv');
+  if (m.lead || goalR === 'lead') keys.push('lead', 'cplead');
+  if (MET.fol) keys.push('fol');
+  if (MET.pv) keys.push('pv');
+  if (HAS_K()) keys.push('kl', 'kw');
+  const tiles = h('div', { class: 'tiles' }, keys.map((k) => h('div', { class: 'tile' }, h('span', { text: MET[k].l }), h('b', { class: 'num', text: MET[k].f()(val(m, k)) }))));
+  const accNum = String(D.account.id).replace('act_', '');
+  const body = h('div', { class: 'modal-body' },
+    h('button', { class: 'btn icon-btn modal-close', 'aria-label': 'Закрыть', text: '✕', onclick: closeModal }),
+    h('div', { class: 'eyebrow', text: `${STATUS[ad.s]?.[0] || ad.s} · ${fmt.date(S.from)} — ${fmt.date(S.to)}` }),
+    h('h3', { text: ad.n }),
+    h('div', { class: 'ctx' }, 'Кампания: ', h('b', { text: c?.n || '—' }), h('br'), 'Аудитория: ', h('b', { text: as?.n || '—' }), as?.tg?.length ? h('div', { class: 'note', text: audShort(as.tg) }) : null),
+    tiles,
+    ad.ti || ad.bo ? h('div', { class: 'copy' }, ad.ti ? h('strong', { text: ad.ti }) : null, ad.bo || '') : null,
+    h('div', { style: 'margin-top:18px;display:flex;gap:8px;flex-wrap:wrap' }, ad.vp && !ad.vs ? h('a', { class: 'btn sm', target: '_blank', rel: 'noopener', href: ad.vp, text: 'Смотреть видео ↗' }) : null, h('a', { class: 'btn sm', target: '_blank', rel: 'noopener', href: `https://adsmanager.facebook.com/adsmanager/manage/ads?act=${encodeURIComponent(accNum)}&selected_ad_ids=${encodeURIComponent(id)}`, text: 'Открыть в Ads Manager ↗' })));
+  box.append(h('div', { class: 'modal-box', onclick: (e) => e.stopPropagation() }, img, body));
+  box.classList.remove('hidden');
+  document.body.style.overflow = 'hidden';
+  body.querySelector('.modal-close').focus();
+}
+function closeModal() { $('#modal').classList.add('hidden'); document.body.style.overflow = ''; }
+$('#modal').addEventListener('click', closeModal);
+addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeModal(); $('#periodPop').classList.add('hidden'); } });
+
+/* =============== период =============== */
+const PRESETS = [
+  ['today', 'Сегодня'], ['yesterday', 'Вчера'], [7, 'Последние 7 дней'], [14, 'Последние 14 дней'], [30, 'Последние 30 дней'],
+  [90, 'Последние 90 дней'], ['month', 'Этот месяц'], ['lastmonth', 'Прошлый месяц'], ['all', 'Всё время'],
+];
+function presetRange(p) {
+  const u = D.range.until;
+  if (p === 'all') return [D.range.since, u];
+  if (p === 'today') return [u, u];
+  if (p === 'yesterday') return [addDays(u, -1), addDays(u, -1)];
+  if (p === 'month') return [u.slice(0, 8) + '01', u];
+  if (p === 'lastmonth') { const end = addDays(u.slice(0, 8) + '01', -1); return [end.slice(0, 8) + '01', end]; }
+  return [addDays(u, -(p - 1)), u];
+}
+function setRange(from, to, preset) {
+  S.from = from < D.range.since ? D.range.since : from; S.to = to > D.range.until ? D.range.until : to; S.preset = preset;
+  const lbl = PRESETS.find((x) => x[0] === preset)?.[1];
+  $('#periodBtn').textContent = `${lbl ? lbl + ' · ' : ''}${fmt.date(S.from)} — ${fmt.date(S.to)} ▾`;
+  renderPop(); update();
+}
+function renderPop() {
+  const pop = $('#periodPop'); pop.textContent = '';
+  for (const [p, l] of PRESETS) {
+    const [f, t] = presetRange(p);
+    pop.append(h('div', { class: 'opt', role: 'menuitem', tabindex: 0, onclick: () => { pop.classList.add('hidden'); setRange(f, t, p); } },
+      h('span', { text: l }), h('small', { class: 'num', text: f === t ? fmt.date(f) : `${fmt.date(f)} — ${fmt.date(t)}` }),
+      h('span', { class: 'ck', text: S.preset === p ? '✓' : '' })));
+  }
+  const fi = h('input', { type: 'date', value: S.from, min: D.range.since, max: D.range.until });
+  const ti = h('input', { type: 'date', value: S.to, min: D.range.since, max: D.range.until });
+  pop.append(h('div', { class: 'custom' }, h('div', { class: 'row' }, h('label', {}, 'С', fi), h('label', {}, 'По', ti)),
+    h('button', { class: 'btn dark sm', type: 'button', style: 'justify-content:center', text: 'Применить', onclick: () => {
+      let f = fi.value || D.range.since, t = ti.value || D.range.until; if (f > t) [f, t] = [t, f];
+      pop.classList.add('hidden'); setRange(f, t, null);
+    } }), h('div', { class: 'note', style: 'margin:0', text: `Данные доступны с ${fmt.date(D.range.since)} по ${fmt.date(D.range.until)}` })));
+}
+$('#periodBtn').addEventListener('click', (e) => { e.stopPropagation(); $('#periodPop').classList.toggle('hidden'); });
+$('#periodPop').addEventListener('click', (e) => e.stopPropagation());
+document.addEventListener('click', () => $('#periodPop').classList.add('hidden'));
+
+/* =============== обновление =============== */
+let LAST = null;
+function update() {
+  $('#dash').classList.add('loading');
+  requestAnimationFrame(() => {
+    const r = compute(S.from, S.to);
+    const len = daysBetween(S.from, S.to), pf = addDays(S.from, -len), pt = addDays(S.from, -1);
+    const prev = pf >= D.range.since ? compute(pf, pt, false).tot : null;
+    LAST = r;
+    $('#sumLead').textContent = `${fmt.dateLong(S.from)} — ${fmt.dateLong(S.to)} · ${len} ${plural(len, 'день', 'дня', 'дней')}` +
+      (prev ? ` · сравнение с ${fmt.date(pf)} — ${fmt.date(pt)}` : '') +
+      (filtersOn() ? ` · фильтр: ${[S.svc !== 'all' ? S.svc : null, S.goal !== 'all' ? goalLabel(S.goal) : null].filter(Boolean).join(', ')}` : '');
+    $('#resetBtn').classList.toggle('hidden', !filtersOn());
+    renderKpis(r.tot, prev); renderDim(r); renderCharts(r); renderTree(r);
+    $('#dash').classList.remove('loading');
+  });
+}
+
+function fillSelect(sel, items, cur) { sel.textContent = ''; for (const [v, l] of items) sel.append(h('option', { value: v, text: l, selected: v === cur ? '' : null })); sel.value = cur; }
+
+function initDash() {
+  // Подписчики: если Meta их не отдаёт — убираем отовсюду
+  if (!(D.follows ?? false)) { delete MET.fol; delete MET.cpfol; }
+  if (!(D.visits ?? false)) { delete MET.pv; delete MET.cppv; }
+  CUR = D.account.currency || 'EUR';
+  $('#updated').textContent = `${D.account.name}\nОбновлено ${new Date(D.generatedAt).toLocaleString('ru-RU', { dateStyle: 'medium', timeStyle: 'short' })}`;
+  $('#updated').style.whiteSpace = 'pre-line';
+  const svcs = [...new Set(Object.values(D.campaigns).map((c) => c.svc))].sort((a, b) => a.localeCompare(b));
+  fillSelect($('#fSvc'), [['all', 'Все услуги'], ...svcs.map((x) => [x, x])], S.svc);
+  const goalsUsed = [...new Set(Object.values(D.campaigns).map((c) => c.goal))];
+  fillSelect($('#fGoal'), [['all', 'Все цели'], ...goalsUsed.map((g) => [g, goalLabel(g)])], S.goal);
+  $('#fSvc').onchange = (e) => { S.svc = e.target.value; update(); };
+  $('#fGoal').onchange = (e) => { S.goal = e.target.value; update(); };
+  $('#resetBtn').onclick = () => { S.svc = S.goal = 'all'; $('#fSvc').value = $('#fGoal').value = 'all'; update(); };
+  const syncDim = () => fillDimSelects($('#dimSel'), $('#dimSel2'), S.d1, S.d2, false);
+  syncDim();
+  $('#dimSel').onchange = (e) => { S.d1 = e.target.value; if (!compatible(S.d1, S.d2) || S.d1 === S.d2) S.d2 = 'none'; syncDim(); S.dimSort = { k: 'spend', d: -1 }; renderDim(LAST); };
+  $('#dimSel2').onchange = (e) => { S.d2 = e.target.value; syncDim(); renderDim(LAST); };
+  $('#dimClr').onclick = () => { S.d2 = 'none'; syncDim(); renderDim(LAST); };
+  const mets = Object.entries(MET).filter(([, v]) => !v.crm || HAS_K()).map(([k, v]) => [k, v.l]);
+  fillSelect($('#metSel'), mets, S.met);
+  $('#metSel').onchange = (e) => { S.met = e.target.value; renderCharts(LAST); };
+  const syncSplit = () => fillDimSelects($('#splitSel'), $('#splitSel2'), S.s1, S.s2, true);
+  syncSplit();
+  $('#splitSel').onchange = (e) => { S.s1 = e.target.value; if (S.s1 === 'none' || !compatible(S.s1, S.s2) || S.s1 === S.s2) S.s2 = 'none'; syncSplit(); renderCharts(LAST); };
+  $('#splitSel2').onchange = (e) => { S.s2 = e.target.value; syncSplit(); renderCharts(LAST); };
+  $('#splitClr').onclick = () => { S.s2 = 'none'; syncSplit(); renderCharts(LAST); };
+  const tg = $('#stToggle'); tg.textContent = '';
+  for (const [v, l] of [['all', 'Все'], ['active', 'Активные']]) tg.append(h('button', { type: 'button', class: S.st === v ? 'on' : '', text: l, onclick: () => { S.st = v; initToggle(); renderTree(LAST); } }));
+  fillSelect($('#treeSort'), [['spend', 'По расходу'], ['result', 'По результатам'], ['cost', 'По цене результата ↑'], ['name', 'По названию']], S.tsort);
+  $('#treeSort').onchange = (e) => { S.tsort = e.target.value; renderTree(LAST); };
+  let qt; $('#treeQ').oninput = (e) => { clearTimeout(qt); qt = setTimeout(() => { S.tq = e.target.value.trim(); renderTree(LAST); }, 200); };
+  $('#note').textContent = 'Переписки — «Начатые переписки» Meta (окно 7 дней). Результат кампании выбирается по цели из названия: MESSAGE → переписки, LEADS → лиды, TRAFFIC → клики по ссылке. ' +
+    (HAS_K() ? 'Лиды и продажи CRM — по дате создания сделки в Kommo.' : 'Kommo не подключён — метрики CRM скрыты.');
+  const [f, t] = presetRange(30); setRange(f, t, 30);
+}
+function initToggle() { [...$('#stToggle').children].forEach((b, i) => b.classList.toggle('on', (i === 0 ? 'all' : 'active') === S.st)); }
+
+/* =============== тема, вход =============== */
+function applyTheme(t) { t ? document.documentElement.setAttribute('data-theme', t) : document.documentElement.removeAttribute('data-theme'); }
+applyTheme(store.get('theme'));
+$('#themeBtn').onclick = () => {
+  const el = document.documentElement;
+  const dark = el.getAttribute('data-theme') === 'dark' || (!el.hasAttribute('data-theme') && matchMedia('(prefers-color-scheme: dark)').matches);
+  const t = dark ? 'light' : 'dark'; applyTheme(t); store.set('theme', t, true); if (LAST) renderCharts(LAST);
+};
+$('#logoutBtn').onclick = () => { store.del('dash_pw'); location.href = location.pathname; };
+let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (LAST) { renderCharts(LAST); scrollHint(); } }, 150); });
+$('#dimTbl').parentElement.addEventListener('scroll', scrollHint);
+
+let ENC = null;
+async function openDash(pw, remember) {
+  if (!ENC) { const res = await fetch('data.enc.json', { cache: 'no-store' }); if (!res.ok) throw new Error('nodata'); ENC = await res.json(); }
+  D = await decrypt(ENC, pw);
+  store.set('dash_pw', pw, remember);
+  $('#login').classList.add('hidden'); $('#dash').classList.remove('hidden');
+  initDash();
+}
+$('#loginForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = $('#loginBtn'), err = $('#loginErr');
+  btn.disabled = true; btn.textContent = 'Открываю…'; err.textContent = '';
+  try { await openDash($('#pw').value, $('#remember').checked); }
+  catch (ex) { err.textContent = ex.message === 'nodata' ? 'Данные ещё не собраны — запустите workflow в GitHub Actions.' : 'Неверный пароль'; }
+  finally { btn.disabled = false; btn.textContent = 'Открыть →'; }
+});
+
+(async () => {
+  if (new URLSearchParams(location.search).has('demo')) {
+    const sc = document.createElement('script'); sc.src = 'demo.js';
+    sc.onload = () => { D = window.demoData(); $('#login').classList.add('hidden'); $('#dash').classList.remove('hidden'); initDash(); };
+    document.head.append(sc); return;
+  }
+  const saved = store.get('dash_pw');
+  if (saved) { try { await openDash(saved, store.persisted('dash_pw')); } catch { store.del('dash_pw'); } }
+})();
+</script>
+</body>
+</html>
