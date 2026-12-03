@@ -135,12 +135,16 @@ section.block { margin-bottom: 56px; }
 .bd-table th:first-child, .bd-table td:first-child { text-align: left; }
 .bd-table tbody tr { cursor: pointer; }
 .bd-table tbody tr:hover td { background: var(--surface-2); }
+.bd-table tbody tr.sel td { background: color-mix(in srgb, var(--sage) 16%, var(--surface)); }
+.bd-table tbody tr.sel td:first-child { box-shadow: inset 3px 0 0 var(--sage); }
+.fchip { background: color-mix(in srgb, var(--sage) 18%, var(--surface)); border-color: var(--sage); }
 .bd-table tfoot td { font-weight: 600; border-bottom: 0; }
 .bd-name { display: flex; align-items: center; gap: 10px; max-width: 260px; }
 .bd-name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bd-table th, .bd-table td { padding: 10px 8px; }
 .bd-table td.dimc, .bd-table th.dimc { text-align: left; position: sticky; left: 0; background: var(--surface); z-index: 1; }
 .bd-table tbody tr:hover td.dimc { background: var(--surface-2); }
+.bd-table tbody tr.sel td.dimc { background: color-mix(in srgb, var(--sage) 16%, var(--surface)); }
 .tbl-scroll { position: relative; overflow-x: auto; scrollbar-width: thin; }
 .tbl-scroll.more-right { box-shadow: inset -24px 0 18px -18px rgba(21,39,49,.25); }
 .colpick { position: relative; }
@@ -273,6 +277,35 @@ section.block { margin-bottom: 56px; }
   .modal-close { position: fixed; top: 20px; right: 20px; z-index: 5; background: var(--surface); }
   .tile b { font-size: 17px; }
 }
+
+/* ===== Градиенты в стиле vidacode.es ===== */
+:root { --glow-a: rgba(100,158,132,.32); --glow-b: rgba(138,125,179,.30); --glow-c: rgba(0,143,156,.14);
+  --card-grad: linear-gradient(160deg, rgba(255,255,255,1) 0%, rgba(243,246,246,.85) 100%);
+  --kpi-tint: radial-gradient(120% 90% at 100% 0%, rgba(138,125,179,.16) 0%, transparent 55%), radial-gradient(120% 90% at 0% 100%, rgba(100,158,132,.16) 0%, transparent 55%); }
+@media (prefers-color-scheme: dark) { :root:where(:not([data-theme="light"])) { --glow-a: rgba(100,158,132,.16); --glow-b: rgba(138,125,179,.16); --glow-c: rgba(23,166,179,.08);
+  --card-grad: linear-gradient(160deg, rgba(35,54,62,.92) 0%, rgba(29,49,59,.92) 100%);
+  --kpi-tint: radial-gradient(120% 90% at 100% 0%, rgba(152,132,234,.12) 0%, transparent 55%), radial-gradient(120% 90% at 0% 100%, rgba(100,158,132,.12) 0%, transparent 55%); } }
+:root[data-theme="dark"] { --glow-a: rgba(100,158,132,.16); --glow-b: rgba(138,125,179,.16); --glow-c: rgba(23,166,179,.08);
+  --card-grad: linear-gradient(160deg, rgba(35,54,62,.92) 0%, rgba(29,49,59,.92) 100%);
+  --kpi-tint: radial-gradient(120% 90% at 100% 0%, rgba(152,132,234,.12) 0%, transparent 55%), radial-gradient(120% 90% at 0% 100%, rgba(100,158,132,.12) 0%, transparent 55%); }
+body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(900px 600px at 92% -8%, var(--glow-b), transparent 60%),
+    radial-gradient(800px 560px at -6% 18%, var(--glow-a), transparent 60%),
+    radial-gradient(1000px 700px at 60% 110%, var(--glow-c), transparent 60%); }
+html, body { background-color: var(--bg); }
+body { background: transparent; }
+html { background: var(--bg); }
+.card { background: var(--card-grad); backdrop-filter: blur(6px); }
+.kpi { background: var(--kpi-tint), var(--card-grad); }
+.kpi:hover { box-shadow: 0 0 0 1px color-mix(in srgb, var(--sage) 45%, transparent), var(--shadow); }
+.share > i { background: linear-gradient(90deg, var(--s1), color-mix(in srgb, var(--s1) 55%, var(--sage))); }
+.funnel .bar > div { background: linear-gradient(90deg, var(--s1), var(--sage)); }
+.panel { background: linear-gradient(180deg, var(--surface-3), color-mix(in srgb, var(--surface-3) 70%, transparent)); }
+.tile { background: linear-gradient(150deg, var(--surface-2), color-mix(in srgb, var(--surface-2) 60%, rgba(138,125,179,.10))); }
+.modal-box { background: linear-gradient(160deg, var(--surface), color-mix(in srgb, var(--surface) 92%, rgba(138,125,179,.4))); }
+.filters { background: color-mix(in srgb, var(--bg) 70%, transparent); }
+.th { box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); }
 </style>
 </head>
 <body>
@@ -326,6 +359,7 @@ section.block { margin-bottom: 56px; }
           <span class="ctl-label">и</span>
           <select class="sel" id="dimSel2" aria-label="Второй разрез"></select><button class="btn icon-btn sm clr hidden" id="dimClr" type="button" title="Убрать второй разрез" aria-label="Убрать второй разрез">✕</button>
           <div class="sp"></div>
+          <div id="dimFilter"></div>
           <div class="colpick"><button class="btn sm" id="colBtn" type="button">Колонки ▾</button><div class="pop hidden" id="colPop"></div></div>
         </div>
         <div class="card-hd" style="padding-top:6px">
@@ -481,13 +515,13 @@ const S = {
 };
 const goalLabel = (k) => D.goals[k]?.l || k;
 
-function passCamp(cid) {
+function passCamp(cid, ign) {
   const c = D.campaigns[cid]; if (!c) return false;
-  if (S.svc !== 'all' && c.svc !== S.svc) return false;
-  if (S.goal !== 'all' && c.goal !== S.goal) return false;
+  if (S.svc !== 'all' && !ign?.svc && c.svc !== S.svc) return false;
+  if (S.goal !== 'all' && !ign?.goal && c.goal !== S.goal) return false;
   return true;
 }
-const filtersOn = () => S.svc !== 'all' || S.goal !== 'all';
+const filtersOn = (ign) => (S.svc !== 'all' && !ign?.svc) || (S.goal !== 'all' && !ign?.goal);
 const leadCamp = (l) => l[3] || (l[2] && D.adsets[l[2]]?.c) || (l[1] && D.ads[l[1]]?.c) || null;
 
 function compute(from, to, full = true) {
@@ -542,7 +576,7 @@ const compatible = (a, b) => !a || !b || a === 'none' || b === 'none' || (a !== 
 const hasDemo = (src) => !!D.demo?.[src]?.length;
 
 /** Агрегирует метрики по 1–2 разрезам. Возвращает { groups: Map key → {parts, m, day?}, crm: bool, src } */
-function aggregate(dims, from, to, withDay = false) {
+function aggregate(dims, from, to, withDay = false, ign = null) {
   dims = dims.filter(Boolean);
   const srcs = demoSrc(dims), src = srcs[0] || 'rows';
   const groups = new Map();
@@ -556,19 +590,19 @@ function aggregate(dims, from, to, withDay = false) {
   if (src === 'rows') {
     for (const r of D.rows) {
       if (r[0] < from || r[0] > to) continue;
-      const a = D.ads[r[1]]; if (!a || !passCamp(a.c)) continue;
+      const a = D.ads[r[1]]; if (!a || !passCamp(a.c, ign)) continue;
       for (const m of put(dims.map((d) => campVal(d, a.c)), r[0])) addM(m, r, 2);
     }
     if (HAS_K()) for (const l of D.kommo.leads) {
       if (l[0] < from || l[0] > to) continue;
       const c = leadCamp(l);
-      if (c ? !passCamp(c) : filtersOn()) continue;
+      if (c ? !passCamp(c, ign) : filtersOn(ign)) continue;
       const parts = c ? dims.map((d) => campVal(d, c)) : dims.map((_, i) => (i === 0 ? 'Без атрибуции (CRM)' : '—'));
       for (const m of put(parts, l[0])) addK(m, l);
     }
   } else if (hasDemo(src)) {
     for (const r of D.demo[src]) {
-      if (r[0] < from || r[0] > to || !passCamp(r[1])) continue;
+      if (r[0] < from || r[0] > to || !passCamp(r[1], ign)) continue;
       const parts = dims.map((d) => (DIM[d].src === 'c' ? campVal(d, r[1]) : demoLabel(d, r[DIM[d].i])));
       for (const m of put(parts, r[0])) addM(m, r, 4);
     }
@@ -723,8 +757,11 @@ function scrollHint() {
 }
 function renderDim(r) {
   const dims = [S.d1, S.d2 !== 'none' ? S.d2 : null].filter(Boolean);
-  const ag = aggregate(dims, S.from, S.to);
+  // Фильтр по услуге/цели не прячет строки своей же разбивки — выбранная строка подсвечивается, остальные видны
+  const ign = { svc: dims.includes('svc'), goal: dims.includes('goal') };
+  const ag = aggregate(dims, S.from, S.to, false, ign);
   const cols = dimCols(ag.crm);
+  const isSel = (row) => dims.some((dm, i) => (dm === 'svc' && S.svc !== 'all' && row.parts[i] === S.svc) || (dm === 'goal' && S.goal !== 'all' && row.parts[i] === goalLabel(S.goal)));
   const tot = z(); for (const g of ag.groups.values()) for (const f in tot) tot[f] += g.m[f];
   const totSpend = tot.spend || 1;
   const rows = [...ag.groups.values()];
@@ -744,6 +781,7 @@ function renderDim(r) {
       dims[1] ? h('td', { style: 'text-align:left', text: row.parts[1] }) : null,
       h('td', {}, h('span', { class: 'num', style: 'margin-right:10px;color:var(--text-2)', text: fmt.pct(row.m.spend / totSpend) }), bar),
       cols.map((c) => h('td', { class: 'num', text: MET[c].f()(val(row.m, c)) })));
+    if (isSel(row)) tr.classList.add('sel');
     tr.addEventListener('click', () => pickDimRow(dims, row.parts));
     tbody.append(tr);
   }
@@ -752,14 +790,17 @@ function renderDim(r) {
   else if (!rows.length) tbody.append(h('tr', {}, h('td', { colspan: span, style: 'text-align:left;color:var(--text-3)', text: 'Нет данных за выбранный период' })));
   tfoot.append(h('tr', {}, h('td', { class: 'dimc', text: 'Итого' }), dims[1] ? h('td') : null, h('td'), cols.map((c) => h('td', { class: 'num', text: MET[c].f()(val(tot, c)) }))));
   requestAnimationFrame(scrollHint);
-  $('#dimNote').textContent = ag.src !== 'rows' ? 'Демографию Meta отдаёт без привязки к сделкам, поэтому колонки CRM скрыты. Таблица листается вправо.' : 'Нажмите на строку, чтобы отфильтровать дашборд. Таблица листается вправо, лишние колонки можно скрыть кнопкой «Колонки».';
+  const fb = $('#dimFilter'); fb.textContent = '';
+  const active = [S.svc !== 'all' ? S.svc : null, S.goal !== 'all' ? goalLabel(S.goal) : null].filter(Boolean);
+  if (active.length) fb.append(h('button', { class: 'btn sm fchip', type: 'button', title: 'Снять фильтр', onclick: () => { S.svc = S.goal = 'all'; $('#fSvc').value = $('#fGoal').value = 'all'; update(); } }, `Фильтр: ${active.join(' · ')}`, h('b', { text: ' ✕' })));
+  $('#dimNote').textContent = ag.src !== 'rows' ? 'Демографию Meta отдаёт без привязки к сделкам, поэтому колонки CRM скрыты. Таблица листается вправо.' : 'Нажмите на строку, чтобы отфильтровать весь дашборд, повторный клик снимает фильтр. Таблица листается вправо, лишние колонки скрываются кнопкой «Колонки».';
 }
 function pickDimRow(dims, parts) {
   let changed = false;
   dims.forEach((dm, i) => {
     const v = parts[i];
-    if (dm === 'svc' && v !== '— не указано') { S.svc = v; $('#fSvc').value = v; changed = true; }
-    if (dm === 'goal') { const g = Object.entries(D.goals).find(([, x]) => x.l === v); if (g) { S.goal = g[0]; $('#fGoal').value = g[0]; changed = true; } }
+    if (dm === 'svc' && v !== '— не указано') { S.svc = S.svc === v ? 'all' : v; $('#fSvc').value = S.svc; changed = true; }
+    if (dm === 'goal') { const g = Object.entries(D.goals).find(([, x]) => x.l === v); if (g) { S.goal = S.goal === g[0] ? 'all' : g[0]; $('#fGoal').value = S.goal; changed = true; } }
     if (dm === 'camp') { const c = Object.entries(D.campaigns).find(([, x]) => x.n === v); if (c) { S.openC.add(c[0]); S.tq = v; $('#treeQ').value = v; } }
   });
   if (!changed && dims.includes('camp')) $('#tree').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -840,7 +881,13 @@ function metricsBox(cid, m) {
     h('span', { class: 'num c', title: r.costLabel, text: fmt.money(r.cost) }));
 }
 function statusDot(st) { const c = STATUS[st]?.[1]; return h('span', { class: 'dot ' + (c || ''), title: STATUS[st]?.[0] || st }); }
-const audShort = (tg) => (tg || []).filter(([k]) => ['Возраст', 'Пол', 'Гео', 'Интересы', 'Аудитории'].includes(k)).map(([k, v]) => (k === 'Пол' && v === 'Все' ? null : v)).filter(Boolean).join(' · ');
+const AUD_SHORT = ['Возраст/пол по креативам', 'Возраст (рекомендация)', 'Возраст', 'Пол (рекомендация)', 'Пол', 'Гео', 'Интересы (рекомендация)', 'Интересы', 'Аудитории (рекомендация)', 'Аудитории'];
+const audShort = (tg) => {
+  const has = (k) => (tg || []).some(([x]) => x === k);
+  const parts = (tg || []).filter(([k]) => AUD_SHORT.includes(k)).map(([k, v]) => (k.startsWith('Пол') && v === 'Все' ? null : v)).filter(Boolean);
+  if (has('Advantage+ аудитория')) parts.push('Advantage+');
+  return parts.join(' · ');
+};
 
 function renderTree(r) {
   const q = S.tq.toLowerCase(), act = S.st === 'active';
@@ -901,7 +948,7 @@ function renderTree(r) {
         const ad = D.ads[id], res = resultOf(cid, r.ad[id]);
         const th = h('div', { class: 'th' }); if (ad.th) th.style.backgroundImage = `url("${String(ad.th).replace(/"/g, '%22')}")`;
         const chip = h('button', { class: 'chip', type: 'button', title: ad.n }, th,
-          h('div', { class: 'tx' }, statusDot(ad.s), ' ', ad.n, ' · ', h('b', { class: 'num', text: fmt.int(res.n) }), ` ${res.unit} · `, h('span', { class: 'num', text: fmt.money(res.cost) })));
+          h('div', { class: 'tx' }, statusDot(ad.s), ' ', ad.n, ad.pa ? ` · 👤 ${ad.pa}` : '', ' · ', h('b', { class: 'num', text: fmt.int(res.n) }), ` ${res.unit} · `, h('span', { class: 'num', text: fmt.money(res.cost) })));
         chip.addEventListener('click', (e) => { e.stopPropagation(); openModal(id, r.ad[id]); });
         chips.append(chip);
       }
@@ -941,10 +988,11 @@ function openModal(id, m) {
     h('button', { class: 'btn icon-btn modal-close', 'aria-label': 'Закрыть', text: '✕', onclick: closeModal }),
     h('div', { class: 'eyebrow', text: `${STATUS[ad.s]?.[0] || ad.s} · ${fmt.date(S.from)} — ${fmt.date(S.to)}` }),
     h('h3', { text: ad.n }),
-    h('div', { class: 'ctx' }, 'Кампания: ', h('b', { text: c?.n || '—' }), h('br'), 'Аудитория: ', h('b', { text: as?.n || '—' }), as?.tg?.length ? h('div', { class: 'note', text: audShort(as.tg) }) : null),
+    h('div', { class: 'ctx' }, 'Кампания: ', h('b', { text: c?.n || '—' }), h('br'), 'Аудитория: ', h('b', { text: as?.n || '—' }), ad.pa ? h('div', {}, 'Аудитория креатива: ', h('b', { text: ad.pa })) : null, as?.tg?.length ? h('div', { class: 'note', text: audShort(as.tg) }) : null),
     tiles,
     ad.ti || ad.bo ? h('div', { class: 'copy' }, ad.ti ? h('strong', { text: ad.ti }) : null, ad.bo || '') : null,
-    h('div', { style: 'margin-top:18px;display:flex;gap:8px;flex-wrap:wrap' }, ad.vp && !ad.vs ? h('a', { class: 'btn sm', target: '_blank', rel: 'noopener', href: ad.vp, text: 'Смотреть видео ↗' }) : null, h('a', { class: 'btn sm', target: '_blank', rel: 'noopener', href: `https://adsmanager.facebook.com/adsmanager/manage/ads?act=${encodeURIComponent(accNum)}&selected_ad_ids=${encodeURIComponent(id)}`, text: 'Открыть в Ads Manager ↗' })));
+    h('div', { style: 'margin-top:18px;display:flex;gap:8px;flex-wrap:wrap' }, !ad.vs && ad.ig ? h('a', { class: 'btn sm', target: '_blank', rel: 'noopener', href: ad.ig, text: 'Смотреть в Instagram ↗' }) : null,
+      !ad.vs && !ad.ig && (ad.vp || ad.fb) ? h('a', { class: 'btn sm', target: '_blank', rel: 'noopener', href: ad.vp || ad.fb, text: 'Смотреть в Facebook ↗' }) : null, h('a', { class: 'btn sm', target: '_blank', rel: 'noopener', href: `https://adsmanager.facebook.com/adsmanager/manage/ads?act=${encodeURIComponent(accNum)}&selected_ad_ids=${encodeURIComponent(id)}`, text: 'Открыть в Ads Manager ↗' })));
   box.append(h('div', { class: 'modal-box', onclick: (e) => e.stopPropagation() }, img, body));
   box.classList.remove('hidden');
   document.body.style.overflow = 'hidden';

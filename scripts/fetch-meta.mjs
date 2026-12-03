@@ -55,24 +55,37 @@ async function paged(u) {
 async function fromEdge(edge, fields, need, extra = {}) {
   const out = {};
   const want = new Set(need);
-  try {
-    const list = await paged(url(`${ACC}/${edge}`, { fields: `id,${fields}`, limit: '200', ...extra }));
+  const tryList = async (params) => {
+    const list = await paged(url(`${ACC}/${edge}`, { fields: `id,${fields}`, limit: '200', ...params }));
     for (const o of list) if (want.has(o.id)) out[o.id] = o;
+  };
+  try {
+    await tryList(extra);
   } catch (e) {
-    console.warn(`⚠️ ${edge}: ${e.message} — догружаю по одному`);
+    const { effective_status, ...rest } = extra;
+    try {
+      if (!effective_status) throw e;
+      await tryList(rest); // в новых версиях API фильтр статусов на рёбрах не принимается
+    } catch (e2) {
+      console.warn(`⚠️ ${edge}: ${e2.message} — догружаю по одному`);
+    }
   }
   const missing = need.filter((id) => !out[id]);
+  let denied = 0;
   for (const id of missing.slice(0, 300)) {
+    if (denied >= 3) break; // нет прав на этот тип объектов — не тратим запросы
     try {
       const { thumbnail_width, thumbnail_height } = extra;
       const p = { fields };
       if (thumbnail_width) Object.assign(p, { thumbnail_width, thumbnail_height });
       out[id] = await graph(url(id, p));
     } catch (e) {
-      console.warn(`   ${edge} ${id}: ${e.message}`);
+      if (/\(#10\)|permission/i.test(e.message)) denied++;
+      else console.warn(`   ${edge} ${id}: ${e.message}`);
     }
   }
-  if (missing.length) console.log(`  ${edge}: ${need.length - missing.length} списком, ${Math.min(missing.length, 300)} по одному`);
+  if (denied >= 3) console.log(`  ${edge}: нет прав у приложения — пропускаю`);
+  else if (missing.length) console.log(`  ${edge}: ${need.length - missing.length} списком, ${Math.min(missing.length, 300)} по одному`);
   return out;
 }
 const STATUS_PARAM = { effective_status: JSON.stringify(ALL_STATUSES) };
@@ -184,9 +197,24 @@ const adsetIds = [...new Set(Object.values(idMap).map((m) => m.adset))];
 const campIds = [...new Set(Object.values(idMap).map((m) => m.campaign))];
 
 const adsRaw = await fromEdge('ads', 'name,effective_status,creative{id}', adIds, STATUS_PARAM);
+// Аудитория на уровне креатива (creative audience pairing): возраст/пол задаются в объявлении, а ад-сет остаётся 18–65
+const personas = {};
+try {
+  const list = await paged(url(`${ACC}/ads`, { fields: 'id,creative_audience_pairing_persona', limit: '200' }));
+  for (const a of list) if (a.creative_audience_pairing_persona) personas[a.id] = a.creative_audience_pairing_persona;
+  console.log(`  аудитории креативов (persona): ${Object.keys(personas).length}`);
+} catch (e) {
+  console.log(`  аудитории креативов (persona) недоступны: ${e.message.slice(0, 100)}`);
+}
+const personaTxt = (p) => {
+  if (!p) return null;
+  const a = `${p.age_min ?? 18}–${p.age_max ?? 65}${(p.age_max ?? 65) >= 65 ? '+' : ''}`;
+  const g = p.genders?.length === 1 ? (p.genders[0] === 1 ? 'Мужчины' : 'Женщины') : null;
+  return [a, g].filter(Boolean).join(' · ');
+};
 const creativeIds = [...new Set(Object.values(adsRaw).map((a) => a.creative?.id).filter(Boolean))];
 const crRaw = await fromEdge('adcreatives',
-  'object_type,thumbnail_url,image_url,title,body,video_id,call_to_action_type,object_story_spec,asset_feed_spec',
+  'object_type,thumbnail_url,image_url,title,body,video_id,call_to_action_type,object_story_spec,asset_feed_spec,instagram_permalink_url,effective_object_story_id',
   creativeIds, { thumbnail_width: '600', thumbnail_height: '600' });
 const adsetsRaw = await fromEdge('adsets',
   'name,effective_status,targeting,optimization_goal,destination_type,daily_budget,lifetime_budget', adsetIds, STATUS_PARAM);
@@ -208,7 +236,7 @@ const videoThumb = (v) => {
   const t = v?.thumbnails?.data || [];
   return (t.find((x) => x.is_preferred) || [...t].sort((a, b) => (b.width || 0) - (a.width || 0))[0])?.uri || v?.picture || null;
 };
-console.log(`  видео: ${Object.keys(vidRaw).length} из ${videoIds.length}`);
+console.log(`  видео: ${Object.keys(vidRaw).length} из ${videoIds.length}${Object.keys(vidRaw).length ? '' : ' (обложки берутся из креативов)'}`);
 
 const textOf = (c) => {
   const s = c.object_story_spec || {};
@@ -222,8 +250,15 @@ const GENDER = { 1: 'Мужчины', 2: 'Женщины' };
 const names = (arr) => (arr || []).map((x) => x.name).filter(Boolean);
 function summarizeTargeting(t = {}, adset = {}) {
   const out = [];
-  if (t.age_min || t.age_max) out.push(['Возраст', `${t.age_min ?? 18}–${t.age_max ?? 65}${(t.age_max ?? 65) >= 65 ? '+' : ''}`]);
-  out.push(['Пол', t.genders?.length === 1 ? GENDER[t.genders[0]] : 'Все']);
+  const adv = t.targeting_automation?.advantage_audience === 1;
+  const ageTxt = (a, b) => `${a ?? 18}–${b ?? 65}${(b ?? 65) >= 65 ? '+' : ''}`;
+  // При Advantage+ аудитории age_min/age_max — технические рамки (18–65), а настройка рекламодателя лежит в age_range
+  if (adv) {
+    if (Array.isArray(t.age_range) && t.age_range.length === 2) out.push(['Возраст (рекомендация)', ageTxt(t.age_range[0], t.age_range[1])]);
+    else out.push(['Возраст (рекомендация)', 'API не передаёт']);
+    out.push(['Мин. возраст (жёсткий)', String(t.age_min ?? 18)]);
+  } else if (t.age_min || t.age_max) out.push(['Возраст', ageTxt(t.age_min, t.age_max)]);
+  out.push([adv && t.genders?.length === 1 ? 'Пол (рекомендация)' : 'Пол', t.genders?.length === 1 ? GENDER[t.genders[0]] : 'Все']);
   const g = t.geo_locations || {};
   const geo = [...(g.countries || []), ...names(g.regions), ...names(g.cities).map((c, i) => {
     const r = g.cities[i]?.radius; return r ? `${c} +${r} ${g.cities[i].distance_unit === 'mile' ? 'mi' : 'км'}` : c;
@@ -232,10 +267,10 @@ function summarizeTargeting(t = {}, adset = {}) {
   const xg = t.excluded_geo_locations;
   if (xg) out.push(['Исключить гео', [...(xg.countries || []), ...names(xg.regions), ...names(xg.cities)].join(', ')]);
   const flex = (t.flexible_spec || []).map((spec) => Object.values(spec).flat().map((x) => x?.name).filter(Boolean).join(', ')).filter(Boolean);
-  if (flex.length) out.push(['Интересы', flex.join('  И  ')]);
+  if (flex.length) out.push([adv ? 'Интересы (рекомендация)' : 'Интересы', flex.join('  И  ')]);
   const exc = Object.values(t.exclusions || {}).flat().map((x) => x?.name).filter(Boolean);
   if (exc.length) out.push(['Исключить интересы', exc.join(', ')]);
-  if (t.custom_audiences?.length) out.push(['Аудитории', names(t.custom_audiences).join(', ')]);
+  if (t.custom_audiences?.length) out.push([adv ? 'Аудитории (рекомендация)' : 'Аудитории', names(t.custom_audiences).join(', ')]);
   if (t.excluded_custom_audiences?.length) out.push(['Исключить аудитории', names(t.excluded_custom_audiences).join(', ')]);
   if (t.locales?.length) out.push(['Языки', `${t.locales.length} шт.`]);
   const pl = t.publisher_platforms;
@@ -253,6 +288,13 @@ function summarizeTargeting(t = {}, adset = {}) {
 
 const budget = (o) => (o?.daily_budget ? `${Number(o.daily_budget) / 100}/день` : o?.lifetime_budget ? `${Number(o.lifetime_budget) / 100} всего` : null);
 
+console.log('🎯 Аудитории (сырые поля возраста из API):');
+for (const id of adsetIds) {
+  const t = adsetsRaw[id]?.targeting || {};
+  const ageKeys = Object.fromEntries(Object.entries(t).filter(([k]) => /age|gender|automation|relax/i.test(k)));
+  console.log(`   ${adsetsRaw[id]?.name || id}: ${JSON.stringify(ageKeys)}`);
+}
+
 const ads = {};
 for (const id of adIds) {
   const a = adsRaw[id] || {};
@@ -266,10 +308,13 @@ for (const id of adIds) {
     th: mediaOf(c).img || videoThumb(vidRaw[mediaOf(c).vid]) || c.thumbnail_url || null,
     ty: mediaOf(c).vid ? 'VIDEO' : c.object_type || null,
     vs: vidRaw[mediaOf(c).vid]?.source || null,
+    ig: c.instagram_permalink_url || null,
+    fb: c.effective_object_story_id ? `https://www.facebook.com/${c.effective_object_story_id}` : null,
     vp: vidRaw[mediaOf(c).vid]?.permalink_url ? `https://www.facebook.com${vidRaw[mediaOf(c).vid].permalink_url.replace(/^https?:\/\/[^/]+/, '')}` : null,
     ti: tx.title,
     bo: tx.body ? tx.body.slice(0, 600) : null,
     cta: c.call_to_action_type || null,
+    pa: personaTxt(personas[id]),
   };
 }
 const adsets = Object.fromEntries(adsetIds.map((id) => {
@@ -278,7 +323,12 @@ const adsets = Object.fromEntries(adsetIds.map((id) => {
     n: a.name || `Ад-сет ${id}`,
     c: Object.values(idMap).find((m) => m.adset === id)?.campaign,
     s: a.effective_status || 'DELETED',
-    tg: summarizeTargeting(a.targeting, a),
+    tg: (() => {
+      const tg = summarizeTargeting(a.targeting, a);
+      const ps = [...new Set(adIds.filter((x) => idMap[x].adset === id).map((x) => personaTxt(personas[x])).filter(Boolean))];
+      if (ps.length) tg.unshift(['Возраст/пол по креативам', ps.join(' | ')]);
+      return tg;
+    })(),
     b: budget(a),
   }];
 }));
