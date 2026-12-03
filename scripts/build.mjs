@@ -88,6 +88,7 @@ const data = {
   rows: meta.rows,
   demo: meta.demo || {},
   follows: !!meta.follows,
+  visits: !!meta.visits,
   kommo: { enabled: !!kommo.enabled, leads },
 };
 

@@ -101,10 +101,11 @@ const metrics = (r) => {
     act(r.actions, cfg.meta.conversationAction),
     act(r.actions, cfg.meta.replyAction),
     firstOf(r.actions, cfg.meta.leadActions),
-    follows(r.actions),
+    r.instagram_profile_follow != null ? Number(r.instagram_profile_follow) : follows(r.actions),
+    Number(r.instagram_profile_visits || 0),
   ];
 };
-const FIELDS = 'campaign_id,adset_id,ad_id,spend,impressions,clicks,inline_link_clicks,actions';
+const BASE_FIELDS = 'spend,impressions,clicks,inline_link_clicks,actions';
 
 // --- период
 const account = await graph(url(ACC, { fields: 'name,currency,timezone_name' }));
@@ -129,7 +130,20 @@ async function insights(params) {
   return out;
 }
 
-// 1. Статистика по объявлениям по дням: [дата, ad_id, расход, показы, клики, клики по ссылке, переписки, ответы, лиды, подписчики]
+// 0. Проверяем, отдаёт ли Meta этому кабинету новые поля Instagram (подписки, посещения профиля)
+const EXTRA = [];
+for (const f of ['instagram_profile_follow', 'instagram_profile_visits']) {
+  try {
+    await graph(url(`${ACC}/insights`, { fields: f, date_preset: 'last_30d' }));
+    EXTRA.push(f);
+  } catch (e) {
+    console.log(`  поле ${f} недоступно: ${e.message.slice(0, 120)}`);
+  }
+}
+console.log(`  доп. поля Instagram: ${EXTRA.length ? EXTRA.join(', ') : 'нет'}`);
+const FIELDS = ['campaign_id,adset_id,ad_id', BASE_FIELDS, ...EXTRA].join(',');
+
+// 1. Статистика по объявлениям по дням: [дата, ad_id, расход, показы, клики, клики по ссылке, переписки, ответы, лиды, подписчики, посещения профиля IG]
 const idMap = {};
 const rows = [];
 for (const r of await insights({ level: 'ad', fields: FIELDS })) {
@@ -139,8 +153,8 @@ for (const r of await insights({ level: 'ad', fields: FIELDS })) {
 console.log(`  объявления × дни: ${rows.length} строк`);
 
 // 2. Демография по кампаниям по дням — сразу парами (из пары считаются и одиночные срезы):
-//    ag: [дата, campaign_id, возраст, пол, …8 метрик]
-//    pd: [дата, campaign_id, плейсмент, устройство, …8 метрик]
+//    ag: [дата, campaign_id, возраст, пол, …9 метрик]
+//    pd: [дата, campaign_id, плейсмент, устройство, …9 метрик]
 const demo = {};
 const PAIRS = {
   ag: { breakdowns: 'age,gender', key: (r) => [r.age, r.gender] },
@@ -148,7 +162,14 @@ const PAIRS = {
 };
 for (const [key, p] of Object.entries(PAIRS)) {
   try {
-    const data = await insights({ level: 'campaign', breakdowns: p.breakdowns, fields: 'campaign_id,spend,impressions,clicks,inline_link_clicks,actions' });
+    let data;
+    try {
+      data = await insights({ level: 'campaign', breakdowns: p.breakdowns, fields: ['campaign_id', BASE_FIELDS, ...EXTRA].join(',') });
+    } catch (e) {
+      if (!EXTRA.length) throw e;
+      console.warn(`  ${p.breakdowns}: без доп. полей Instagram (${e.message.slice(0, 80)})`);
+      data = await insights({ level: 'campaign', breakdowns: p.breakdowns, fields: ['campaign_id', BASE_FIELDS].join(',') });
+    }
     demo[key] = data.map((r) => [r.date_start, r.campaign_id, ...p.key(r), ...metrics(r)]);
     console.log(`  демография ${p.breakdowns}: ${demo[key].length} строк`);
   } catch (e) {
@@ -268,9 +289,12 @@ const campaigns = Object.fromEntries(campIds.map((id) => [id, {
   b: budget(campsRaw[id]),
 }]));
 
-console.log(followTypes.size
-  ? `👥 Подписчики: считаются по ${[...followTypes].join(', ')}`
+const folTotal = rows.reduce((a, r) => a + r[9], 0), pvTotal = rows.reduce((a, r) => a + r[10], 0);
+const hasFollows = folTotal > 0 && (EXTRA.includes('instagram_profile_follow') || followTypes.size > 0);
+console.log(hasFollows
+  ? `👥 Подписчики: ${folTotal} (источник: ${EXTRA.includes('instagram_profile_follow') ? 'instagram_profile_follow' : [...followTypes].join(', ')})`
   : '👥 Подписчики: Meta API не отдаёт подписки для этого кабинета — пункт скрыт в дашборде');
+console.log(pvTotal > 0 ? `👤 Посещения профиля Instagram: ${pvTotal}` : '👤 Посещения профиля Instagram: нет данных — пункт скрыт');
 console.log('🔎 Типы действий в кабинете (для настройки config.json → meta):');
 console.log('   ' + [...seenActions].sort().join('\n   '));
 
@@ -278,6 +302,7 @@ await writeJson('meta.json', {
   account: { id: ACC, name: account.name, currency: account.currency, timezone: tz },
   range: { since, until },
   rows, demo, ads, adsets, campaigns,
-  follows: followTypes.size > 0,
+  follows: hasFollows,
+  visits: pvTotal > 0,
 });
 console.log(`✅ Meta: ${rows.length} строк, ${adIds.length} объявлений, ${adsetIds.length} ад-сетов, ${campIds.length} кампаний`);

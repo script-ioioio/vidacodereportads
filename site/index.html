@@ -60,6 +60,7 @@ h2.sec { font-size: 34px; line-height: 1.12; font-weight: 400; letter-spacing: -
 .btn.dark { background: var(--btn-bg); color: var(--btn-fg); border-color: var(--btn-bg); }
 .btn.dark:hover { filter: brightness(1.12); }
 .btn.sm { height: 32px; padding: 0 12px; font-size: 13px; }
+.icon-btn.sm { width: 32px; padding: 0; }
 .sel { height: 38px; border-radius: 99px; border: 1px solid var(--line-2); background: var(--surface); padding: 0 34px 0 16px; cursor: pointer;
   appearance: none; -webkit-appearance: none; max-width: 280px;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23758e91' fill='none' stroke-width='1.5'/%3E%3C/svg%3E");
@@ -196,7 +197,7 @@ section.block { margin-bottom: 56px; }
 .aud { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px 20px; margin-bottom: 16px; }
 .aud div { font-size: 13px; } .aud span { display: block; font-size: 11px; color: var(--text-3); text-transform: uppercase; letter-spacing: .06em; }
 .chips { display: flex; flex-wrap: wrap; gap: 10px; }
-.chip { display: flex; align-items: center; gap: 12px; padding: 7px 14px 7px 7px; border-radius: 12px; border: 1px solid var(--line-2); background: var(--surface); cursor: pointer; max-width: 460px; text-align: left; }
+.chip { min-width: 0; display: flex; align-items: center; gap: 12px; padding: 7px 14px 7px 7px; border-radius: 12px; border: 1px solid var(--line-2); background: var(--surface); cursor: pointer; max-width: min(460px, 100%); text-align: left; }
 .chip:hover { border-color: var(--sage); }
 .chip .th { width: 44px; height: 44px; border-radius: 8px; background: var(--surface-2) center / cover no-repeat; flex: none; }
 .chip .tx { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -235,10 +236,42 @@ section.block { margin-bottom: 56px; }
 
 @media (max-width: 1200px) { .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } .charts { grid-template-columns: 1fr; } }
 @media (max-width: 860px) {
-  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .wrap { padding: 0 14px 40px; }
-  h2.sec { font-size: 26px; } .modal-box { grid-template-columns: 1fr; } .modal-img { min-height: 260px; max-height: 40vh; }
-  .tree-row { grid-template-columns: 24px 10px minmax(0, 1fr); } .tree-row .t-m { grid-column: 3; }
-  .tree-row.lvl2, .panel { padding-left: 28px; } .upd { display: none; }
+  .wrap { padding: 0 14px 40px; }
+  header.top { height: 58px; gap: 8px; } .upd { display: none; }
+  .filters { position: static; padding: 12px 0; gap: 8px; margin-bottom: 24px; }
+  .filters .period, #periodBtn { width: 100%; } #periodBtn { justify-content: center; }
+  .filters .sel { flex: 1 1 0; min-width: 0; max-width: none; }
+  .pop { width: 100%; }
+  section.block { margin-bottom: 40px; }
+  h2.sec { font-size: 26px; } .lead-txt { font-size: 13px; margin-bottom: 14px; }
+  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .kpi { padding: 12px 14px; border-radius: 14px; } .kpi .n { display: none; }
+  .kpi .l { font-size: 12px; margin-top: 0; } .kpi .v { font-size: 21px; margin-top: 2px; }
+  .kpi .d .dl, .kpi .d .dl0 { display: none; }
+  .card { border-radius: 16px; } .card-hd { padding: 14px 14px 0; gap: 8px; } .card-bd { padding: 12px 14px 14px; }
+  .card-hd h3 { width: 100%; }
+  .card-hd .sel { flex: 1 1 calc(50% - 30px); min-width: 0; max-width: none; padding-left: 12px; font-size: 13px; height: 36px; }
+  .card-hd .ctl-label { display: none; }
+  .card-hd .sp { display: none; }
+  .legend { width: 100%; }
+  .colpick { margin-left: auto; }
+  .colpick .pop { right: 0; width: min(280px, calc(100vw - 40px)); }
+  .chart { height: 240px; }
+  .hbar { grid-template-columns: minmax(110px, 1.4fr) minmax(50px, 1fr) auto; }
+  #treeQ { width: 100% !important; }
+  .tree-row { grid-template-columns: 22px 10px minmax(0, 1fr); padding: 12px 14px; gap: 8px; }
+  .tree-row .t-m { grid-column: 3; gap: 12px; font-size: 13px; }
+  .tree-row.lvl2 { padding-left: 24px; } .panel { padding: 14px 14px 16px 24px; }
+  .aud { grid-template-columns: 1fr 1fr; gap: 8px 12px; }
+  .chip { width: 100%; } .chip .tx { white-space: normal; }
+  .modal { padding: 10px; align-items: end; }
+  .modal-box { display: block; overflow: auto; max-height: calc(100vh - 20px); border-radius: 20px; }
+  .modal-img { min-height: 0; height: 36vh; }
+  .modal-img img, .modal-img video { max-height: 36vh !important; }
+  .modal-body { max-height: none; overflow: visible; padding: 20px 18px 24px; }
+  .modal-body h3 { font-size: 21px; margin-right: 0; }
+  .modal-close { position: fixed; top: 20px; right: 20px; z-index: 5; background: var(--surface); }
+  .tile b { font-size: 17px; }
 }
 </style>
 </head>
@@ -291,7 +324,7 @@ section.block { margin-bottom: 56px; }
           <h3>Разбивка по</h3>
           <select class="sel" id="dimSel" aria-label="Разбивка"></select>
           <span class="ctl-label">и</span>
-          <select class="sel" id="dimSel2" aria-label="Второй разрез"></select>
+          <select class="sel" id="dimSel2" aria-label="Второй разрез"></select><button class="btn icon-btn sm clr hidden" id="dimClr" type="button" title="Убрать второй разрез" aria-label="Убрать второй разрез">✕</button>
           <div class="sp"></div>
           <div class="colpick"><button class="btn sm" id="colBtn" type="button">Колонки ▾</button><div class="pop hidden" id="colPop"></div></div>
         </div>
@@ -311,7 +344,7 @@ section.block { margin-bottom: 56px; }
         <div class="card-hd">
           <span class="ctl-label">Метрика</span><select class="sel" id="metSel" aria-label="Метрика"></select>
           <span class="ctl-label" style="margin-left:8px">Разрез</span><select class="sel" id="splitSel" aria-label="Разрез"></select>
-          <span class="ctl-label">и</span><select class="sel" id="splitSel2" aria-label="Второй разрез"></select>
+          <span class="ctl-label">и</span><select class="sel" id="splitSel2" aria-label="Второй разрез"></select><button class="btn icon-btn sm clr hidden" id="splitClr" type="button" title="Убрать второй разрез" aria-label="Убрать второй разрез">✕</button>
           <div class="sp"></div>
           <div class="legend" id="legend"></div>
         </div>
@@ -404,16 +437,18 @@ const MET = {
   spend:  { l: 'Расход', f: () => fmt.money, axis: () => fmt.money0 },
   impr:   { l: 'Показы', f: () => fmt.int, axis: () => fmt.short },
   cpm:    { l: 'CPM', f: () => fmt.money, calc: (m) => div(m.spend * 1000, m.impr), low: 1 },
-  clicks: { l: 'Клики (все)', f: () => fmt.int },
-  link:   { l: 'Клики по ссылке', f: () => fmt.int },
-  ctr:    { l: 'CTR (ссылка)', f: () => fmt.pct2, calc: (m) => div(m.link, m.impr), axis: () => fmt.pct },
-  cpc:    { l: 'CPC (ссылка)', f: () => fmt.money, calc: (m) => div(m.spend, m.link), low: 1 },
+  clicks: { l: 'Клики (все)', hint: 'Все клики: по ссылке, профилю, лайки, раскрытие текста и т. д.', f: () => fmt.int },
+  link:   { l: 'Клики по ссылке', hint: 'Переходы по ссылке объявления: в WhatsApp, на сайт, в форму', f: () => fmt.int },
+  ctr:    { l: 'CTR по ссылке', hint: 'Клики по ссылке ÷ показы. Только переходы (WhatsApp, сайт, форма), без лайков и открытия профиля', f: () => fmt.pct2, calc: (m) => div(m.link, m.impr), axis: () => fmt.pct },
+  cpc:    { l: 'CPC по ссылке', hint: 'Расход ÷ клики по ссылке', f: () => fmt.money, calc: (m) => div(m.spend, m.link), low: 1 },
   conv:   { l: 'Переписки', f: () => fmt.int },
   cpconv: { l: 'Цена переписки', f: () => fmt.money, calc: (m) => div(m.spend, m.conv), low: 1 },
   lead:   { l: 'Лиды (формы)', f: () => fmt.int },
   cplead: { l: 'Цена лида', f: () => fmt.money, calc: (m) => div(m.spend, m.lead), low: 1 },
   fol:    { l: 'Подписчики', f: () => fmt.int },
   cpfol:  { l: 'Цена подписчика', f: () => fmt.money, calc: (m) => div(m.spend, m.fol), low: 1 },
+  pv:     { l: 'Посещения профиля IG', hint: 'Сколько раз открыли профиль Instagram после взаимодействия с рекламой', f: () => fmt.int },
+  cppv:   { l: 'Цена посещения профиля', f: () => fmt.money, calc: (m) => div(m.spend, m.pv), low: 1 },
   kl:     { l: 'Лиды CRM', f: () => fmt.int, crm: 1 },
   cpkl:   { l: 'Цена лида CRM', f: () => fmt.money, calc: (m) => div(m.spend, m.kl), low: 1, crm: 1 },
   kq:     { l: 'Квал. лиды CRM', f: () => fmt.int, crm: 1 },
@@ -422,9 +457,9 @@ const MET = {
   kr:     { l: 'Выручка CRM', f: () => fmt.money0, crm: 1 },
 };
 const val = (m, k) => (MET[k].calc ? MET[k].calc(m) : m[k]);
-const RESULT_UNIT = { conv: 'перепис.', lead: 'лидов', link: 'кликов', fol: 'подпис.', clicks: 'кликов', impr: 'показов' };
-const z = () => ({ spend: 0, impr: 0, clicks: 0, link: 0, conv: 0, repl: 0, lead: 0, fol: 0, kl: 0, kq: 0, kw: 0, kr: 0 });
-function addM(m, r, o) { m.spend += r[o]; m.impr += r[o + 1]; m.clicks += r[o + 2]; m.link += r[o + 3]; m.conv += r[o + 4]; m.repl += r[o + 5]; m.lead += r[o + 6]; m.fol += r[o + 7]; }
+const RESULT_UNIT = { conv: 'перепис.', lead: 'лидов', link: 'кликов', fol: 'подпис.', clicks: 'кликов', impr: 'показов', pv: 'посещ.' };
+const z = () => ({ spend: 0, impr: 0, clicks: 0, link: 0, conv: 0, repl: 0, lead: 0, fol: 0, pv: 0, kl: 0, kq: 0, kw: 0, kr: 0 });
+function addM(m, r, o) { m.spend += r[o]; m.impr += r[o + 1]; m.clicks += r[o + 2]; m.link += r[o + 3]; m.conv += r[o + 4]; m.repl += r[o + 5]; m.lead += r[o + 6]; m.fol += r[o + 7]; m.pv += r[o + 8] || 0; }
 function addK(m, l) { m.kl++; if (l[4] === 1 || l[4] === 2) m.kq++; if (l[4] === 2) { m.kw++; m.kr += l[5] || 0; } }
 
 /* =============== расшифровка =============== */
@@ -545,12 +580,14 @@ function fillDimSelects(sel1, sel2, v1, v2, withNone) {
   const opts1 = (withNone ? [['none', 'Без разреза']] : []).concat(Object.entries(DIM).map(([k, d]) => [k, d.l]));
   fillSelect(sel1, opts1, v1);
   sel2.textContent = '';
-  sel2.append(h('option', { value: 'none', text: '— второй разрез —' }));
+  sel2.append(h('option', { value: 'none', text: v2 === 'none' ? '+ второй разрез' : '× Убрать второй разрез' }));
   for (const [k, d] of Object.entries(DIM)) {
     const ok2 = v1 !== 'none' && compatible(v1, k);
     sel2.append(h('option', { value: k, text: ok2 || k === v1 ? d.l : `${d.l} (недоступно в паре)`, disabled: ok2 ? null : '' }));
   }
   sel2.value = v2; sel2.disabled = v1 === 'none';
+  const clr = sel2.nextElementSibling;
+  if (clr && clr.classList.contains('clr')) clr.classList.toggle('hidden', v2 === 'none');
 }
 
 /* =============== тултип =============== */
@@ -639,7 +676,7 @@ function drawChart(el, { dates, series, type, fmtY, fmtV }) {
 
 /* =============== 01 сводка =============== */
 function kpiList() {
-  const k = ['spend', 'impr', 'cpm', 'link', 'ctr', 'cpc', 'conv', 'cpconv', 'lead', 'cplead', 'fol', 'cpfol'];
+  const k = ['spend', 'impr', 'cpm', 'link', 'ctr', 'cpc', 'conv', 'cpconv', 'lead', 'cplead', 'fol', 'cpfol', 'pv', 'cppv'];
   if (HAS_K()) k.push('kl', 'cpkl', 'kq', 'kw', 'cpkw', 'kr');
   return k.filter((x) => MET[x]);
 }
@@ -647,19 +684,19 @@ function renderKpis(cur, prev) {
   const box = $('#kpis'); box.textContent = '';
   kpiList().forEach((k, i) => {
     const M = MET[k], v = val(cur, k), p = prev ? val(prev, k) : null;
-    let d = h('div', { class: 'd', text: prev ? '—' : 'нет данных для сравнения' });
+    let d = h('div', { class: 'd' }, prev ? '—' : h('span', { class: 'dl0', text: 'нет данных для сравнения' }));
     if (prev && ok(v) && p) {
       const ch = (v - p) / p, neutral = k === 'spend' || Math.abs(ch) < 0.005;
       const good = M.low ? ch < 0 : ch > 0;
-      d = h('div', { class: 'd num ' + (neutral ? '' : good ? 'good' : 'bad'), text: `${ch >= 0 ? '↑' : '↓'} ${nf1.format(Math.abs(ch) * 100)}% к пред. периоду` });
+      d = h('div', { class: 'd num ' + (neutral ? '' : good ? 'good' : 'bad'), title: 'к предыдущему периоду такой же длины' }, `${ch >= 0 ? '↑' : '↓'} ${nf1.format(Math.abs(ch) * 100)}%`, h('span', { class: 'dl', text: ' к пред. периоду' }));
     }
     box.append(h('div', { class: 'card kpi' },
-      h('div', { class: 'n num', text: String(i + 1).padStart(2, '0') }), h('div', { class: 'l', text: M.l }),
+      h('div', { class: 'n num', text: String(i + 1).padStart(2, '0') }), h('div', { class: 'l', text: M.l, title: M.hint || null }),
       h('div', { class: 'v num', text: M.f()(v) }), d));
   });
 }
 
-const DEFAULT_COLS = ['spend', 'impr', 'cpm', 'link', 'ctr', 'cpc', 'conv', 'cpconv', 'lead', 'cplead', 'fol', 'kl', 'cpkl', 'kw', 'cpkw'];
+const DEFAULT_COLS = ['spend', 'impr', 'cpm', 'link', 'ctr', 'cpc', 'conv', 'cpconv', 'lead', 'cplead', 'fol', 'pv', 'kl', 'cpkl', 'kw', 'cpkw'];
 let COLS = (() => { try { const v = JSON.parse(localStorage.getItem('dim_cols')); if (Array.isArray(v) && v.length) return v; } catch {} return DEFAULT_COLS; })();
 const saveCols = () => { try { localStorage.setItem('dim_cols', JSON.stringify(COLS)); } catch {} };
 function dimCols(crm) {
@@ -696,7 +733,7 @@ function renderDim(r) {
     : ((val(a.m, k) ?? -Infinity) - (val(b.m, k) ?? -Infinity)) * d));
   const thead = $('#dimTbl thead'), tbody = $('#dimTbl tbody'), tfoot = $('#dimTbl tfoot');
   thead.textContent = tbody.textContent = tfoot.textContent = '';
-  const th = (key, label) => h('th', { class: S.dimSort.k === key ? 'on' : '', text: label + (S.dimSort.k === key ? (d > 0 ? ' ↑' : ' ↓') : ''),
+  const th = (key, label) => h('th', { class: S.dimSort.k === key ? 'on' : '', title: MET[key]?.hint || null, text: label + (S.dimSort.k === key ? (d > 0 ? ' ↑' : ' ↓') : ''),
     onclick: () => { S.dimSort = { k: key, d: S.dimSort.k === key ? -S.dimSort.d : key === 'name' ? 1 : -1 }; renderDim(r); } });
   const th0 = th('name', DIM[dims[0]].l); th0.classList.add('dimc');
   thead.append(h('tr', {}, th0, dims[1] ? h('th', { style: 'text-align:left', text: DIM[dims[1]].l }) : null,
@@ -896,6 +933,7 @@ function openModal(id, m) {
   if (m.conv || goalR === 'conv') keys.push('conv', 'cpconv');
   if (m.lead || goalR === 'lead') keys.push('lead', 'cplead');
   if (MET.fol) keys.push('fol');
+  if (MET.pv) keys.push('pv');
   if (HAS_K()) keys.push('kl', 'kw');
   const tiles = h('div', { class: 'tiles' }, keys.map((k) => h('div', { class: 'tile' }, h('span', { text: MET[k].l }), h('b', { class: 'num', text: MET[k].f()(val(m, k)) }))));
   const accNum = String(D.account.id).replace('act_', '');
@@ -979,6 +1017,7 @@ function fillSelect(sel, items, cur) { sel.textContent = ''; for (const [v, l] o
 function initDash() {
   // Подписчики: если Meta их не отдаёт — убираем отовсюду
   if (!(D.follows ?? false)) { delete MET.fol; delete MET.cpfol; }
+  if (!(D.visits ?? false)) { delete MET.pv; delete MET.cppv; }
   CUR = D.account.currency || 'EUR';
   $('#updated').textContent = `${D.account.name}\nОбновлено ${new Date(D.generatedAt).toLocaleString('ru-RU', { dateStyle: 'medium', timeStyle: 'short' })}`;
   $('#updated').style.whiteSpace = 'pre-line';
@@ -992,14 +1031,16 @@ function initDash() {
   const syncDim = () => fillDimSelects($('#dimSel'), $('#dimSel2'), S.d1, S.d2, false);
   syncDim();
   $('#dimSel').onchange = (e) => { S.d1 = e.target.value; if (!compatible(S.d1, S.d2) || S.d1 === S.d2) S.d2 = 'none'; syncDim(); S.dimSort = { k: 'spend', d: -1 }; renderDim(LAST); };
-  $('#dimSel2').onchange = (e) => { S.d2 = e.target.value; renderDim(LAST); };
+  $('#dimSel2').onchange = (e) => { S.d2 = e.target.value; syncDim(); renderDim(LAST); };
+  $('#dimClr').onclick = () => { S.d2 = 'none'; syncDim(); renderDim(LAST); };
   const mets = Object.entries(MET).filter(([, v]) => !v.crm || HAS_K()).map(([k, v]) => [k, v.l]);
   fillSelect($('#metSel'), mets, S.met);
   $('#metSel').onchange = (e) => { S.met = e.target.value; renderCharts(LAST); };
   const syncSplit = () => fillDimSelects($('#splitSel'), $('#splitSel2'), S.s1, S.s2, true);
   syncSplit();
   $('#splitSel').onchange = (e) => { S.s1 = e.target.value; if (S.s1 === 'none' || !compatible(S.s1, S.s2) || S.s1 === S.s2) S.s2 = 'none'; syncSplit(); renderCharts(LAST); };
-  $('#splitSel2').onchange = (e) => { S.s2 = e.target.value; renderCharts(LAST); };
+  $('#splitSel2').onchange = (e) => { S.s2 = e.target.value; syncSplit(); renderCharts(LAST); };
+  $('#splitClr').onclick = () => { S.s2 = 'none'; syncSplit(); renderCharts(LAST); };
   const tg = $('#stToggle'); tg.textContent = '';
   for (const [v, l] of [['all', 'Все'], ['active', 'Активные']]) tg.append(h('button', { type: 'button', class: S.st === v ? 'on' : '', text: l, onclick: () => { S.st = v; initToggle(); renderTree(LAST); } }));
   fillSelect($('#treeSort'), [['spend', 'По расходу'], ['result', 'По результатам'], ['cost', 'По цене результата ↑'], ['name', 'По названию']], S.tsort);

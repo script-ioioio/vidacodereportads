@@ -57,10 +57,10 @@ window.demoData = function () {
           const conv = goal === 'MESSAGE' ? Math.round(link * (0.2 + rnd() * 0.25) * q) : 0;
           const lead = goal === 'LEADS' ? Math.round(link * (0.08 + rnd() * 0.1) * q) : 0;
           const fol = Math.round(rnd() * 2);
-          const r = [d, id, spend, impr, Math.round(link * 1.5), link, conv, Math.round(conv * 0.7), lead, fol];
+          const r = [d, id, spend, impr, Math.round(link * 1.5), link, conv, Math.round(conv * 0.7), lead, fol, Math.round(link * 0.15)];
           rows.push(r);
-          const dd = (daily[d] ||= [0, 0, 0, 0, 0, 0, 0, 0]);
-          for (let x = 0; x < 8; x++) dd[x] += r[x + 2];
+          const dd = (daily[d] ||= [0, 0, 0, 0, 0, 0, 0, 0, 0]);
+          for (let x = 0; x < 9; x++) dd[x] += r[x + 2];
           const crmBase = conv + lead;
           for (let x = 0; x < crmBase; x++) if (rnd() < 0.45) {
             const v = rnd(), stg = v < 0.12 ? 2 : v < 0.4 ? 1 : v < 0.62 ? 3 : 0;
@@ -78,7 +78,7 @@ window.demoData = function () {
           const sh = w / sum;
           if (sh * m[1] < 1) continue;
           demo[key].push([d, cid, vx, vy, Math.round(m[0] * sh * 100) / 100, Math.round(m[1] * sh), Math.round(m[2] * sh), Math.round(m[3] * sh),
-            Math.round(m[4] * sh * eff), Math.round(m[5] * sh * eff), Math.round(m[6] * sh * eff), Math.round(m[7] * sh)]);
+            Math.round(m[4] * sh * eff), Math.round(m[5] * sh * eff), Math.round(m[6] * sh * eff), Math.round(m[7] * sh), Math.round(m[8] * sh)]);
         }
       }
     }
@@ -87,6 +87,6 @@ window.demoData = function () {
   return {
     v: 1, generatedAt: new Date().toISOString(),
     account: { id: 'act_000000', name: 'VidaCode · демо', currency: 'USD', timezone: 'Europe/Madrid' },
-    range: { since, until }, follows: false, goals, campaigns, adsets, ads, rows, demo, kommo: { enabled: true, leads },
+    range: { since, until }, follows: false, visits: true, goals, campaigns, adsets, ads, rows, demo, kommo: { enabled: true, leads },
   };
 };
