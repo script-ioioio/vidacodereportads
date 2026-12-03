@@ -2,7 +2,7 @@
   "days": 365,
   "timezone": "Europe/Madrid",
   "meta": {
-    "apiVersion": "v23.0",
+    "apiVersion": "v26.0",
     "conversationAction": "onsite_conversion.messaging_conversation_started_7d",
     "replyAction": "onsite_conversion.messaging_first_reply",
     "leadActions": [

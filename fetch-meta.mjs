@@ -227,6 +227,7 @@ function summarizeTargeting(t = {}, adset = {}) {
   // При Advantage+ аудитории age_min/age_max — технические рамки (18–65), а настройка рекламодателя лежит в age_range
   if (adv) {
     if (Array.isArray(t.age_range) && t.age_range.length === 2) out.push(['Возраст (рекомендация)', ageTxt(t.age_range[0], t.age_range[1])]);
+    else out.push(['Возраст (рекомендация)', 'API не передаёт']);
     out.push(['Мин. возраст (жёсткий)', String(t.age_min ?? 18)]);
   } else if (t.age_min || t.age_max) out.push(['Возраст', ageTxt(t.age_min, t.age_max)]);
   out.push([adv && t.genders?.length === 1 ? 'Пол (рекомендация)' : 'Пол', t.genders?.length === 1 ? GENDER[t.genders[0]] : 'Все']);
@@ -258,6 +259,13 @@ function summarizeTargeting(t = {}, adset = {}) {
 }
 
 const budget = (o) => (o?.daily_budget ? `${Number(o.daily_budget) / 100}/день` : o?.lifetime_budget ? `${Number(o.lifetime_budget) / 100} всего` : null);
+
+console.log('🎯 Аудитории (сырые поля возраста из API):');
+for (const id of adsetIds) {
+  const t = adsetsRaw[id]?.targeting || {};
+  const ageKeys = Object.fromEntries(Object.entries(t).filter(([k]) => /age|gender|automation|relax/i.test(k)));
+  console.log(`   ${adsetsRaw[id]?.name || id}: ${JSON.stringify(ageKeys)}`);
+}
 
 const ads = {};
 for (const id of adIds) {
