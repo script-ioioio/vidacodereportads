@@ -417,7 +417,7 @@ html { background: var(--bg); }
     <section class="block" id="srcBlock">
       <div class="eyebrow">04 / CRM</div>
       <h2 class="sec">Источники сделок</h2>
-      <p class="lead-txt" id="srcLead">Все сделки Kommo за период: откуда пришли и почему так решено. Квал. лиды, продажи и LTV в сводке считаются только по сделкам с рекламы Meta.</p>
+      <p class="lead-txt" id="srcLead">Все сделки Kommo за период: откуда пришли и почему так решено. Дубли и комментарии в Instagram не считаются. Квал. лиды — этап «Квал» и всё правее. Метрики CRM в сводке — только по сделкам с рекламы Meta.</p>
       <div class="card" style="margin-bottom:16px">
         <div class="card-hd"><h3>По каналам</h3></div>
         <div class="card-bd"><div class="tbl-scroll"><table class="bd-table" id="srcTbl"><thead></thead><tbody></tbody><tfoot></tfoot></table></div></div>
@@ -516,11 +516,11 @@ const MET = {
   cppv:   { l: 'Цена посещения профиля', f: () => fmt.money, calc: (m) => div(m.spend, m.pv), low: 1 },
   kl:     { l: 'Лиды CRM с рекламы', hint: 'Сделки Kommo, которые разбор определил как пришедшие с рекламы Meta (см. блок «Источники сделок»)', f: () => fmt.int, crm: 1 },
   cpkl:   { l: 'Цена лида CRM', f: () => fmt.money, calc: (m) => div(m.spend, m.kl), low: 1, crm: 1 },
-  kq:     { l: 'Квал. лиды', hint: 'Сделки Kommo в статусах квалификации (и дальше, включая продажу)', f: () => fmt.int, crm: 1 },
+  kq:     { l: 'Квал. лиды', hint: 'Сделки, которые есть или были на этапе «Квалифицированный лид» или правее (даже если потом ушли в отказ)', f: () => fmt.int, crm: 1 },
   cpkq:   { l: 'Стоимость квал. лида', f: () => fmt.money, calc: (m) => div(m.spend, m.kq), low: 1, crm: 1 },
-  kw:     { l: 'Продажи', hint: 'Сделки Kommo в статусе «Успешно реализовано»', f: () => fmt.int, crm: 1 },
+  kw:     { l: 'Продажи', hint: 'Сделки с рекламы Meta, которые есть или были на этапе «Пришёл в клинику» или правее', f: () => fmt.int, crm: 1 },
   cpkw:   { l: 'Стоимость продажи', f: () => fmt.money, calc: (m) => div(m.spend, m.kw), low: 1, crm: 1 },
-  kr:     { l: 'Выручка CRM', f: () => fmt.money0, crm: 1 },
+  kr:     { l: 'Выручка CRM', hint: 'Сумма поля «Бюджет» по продажам', f: () => fmt.money0, crm: 1 },
   ltv:    { l: 'LTV', hint: 'Сколько в среднем принёс клиент с рекламы: все его оплаченные сделки в Kommo ÷ число клиентов', f: () => fmt.money0, calc: ltvOf, crm: 1 },
 };
 const val = (m, k) => (MET[k].calc ? MET[k].calc(m) : m[k]);
@@ -528,7 +528,8 @@ const RESULT_UNIT = { conv: 'перепис.', lead: 'лидов', sl: 'лидо
 const z = () => ({ spend: 0, impr: 0, clicks: 0, link: 0, conv: 0, repl: 0, lead: 0, fol: 0, pv: 0, sl: 0, kl: 0, km: 0, ki: 0, kq: 0, kw: 0, kr: 0, cs: null });
 function mergeM(m, x) { for (const f in m) { if (f === 'cs') { if (x.cs) { m.cs ||= new Set(); x.cs.forEach((c) => m.cs.add(c)); } } else m[f] += x[f] || 0; } }
 function addM(m, r, o) { m.spend += r[o]; m.impr += r[o + 1]; m.clicks += r[o + 2]; m.link += r[o + 3]; m.conv += r[o + 4]; m.repl += r[o + 5]; m.lead += r[o + 6]; m.fol += r[o + 7]; m.pv += r[o + 8] || 0; m.sl += r[o + 9] || 0; }
-const CH_LABEL = { 1: 'Meta · лид-форма', 2: 'Meta · реклама → WhatsApp', 3: 'Meta · реклама → Instagram', 4: 'Meta · реклама (прочее)', 5: 'Instagram Direct (органика)', 6: 'WhatsApp (органика)', 7: 'Сайт', 8: 'Другое', 9: 'Facebook Messenger', 10: 'Telegram' };
+const CH_LABEL = { 1: 'Meta · лид-форма', 2: 'Meta · реклама → WhatsApp', 3: 'Meta · реклама → Instagram', 4: 'Meta · реклама (прочее)', 5: 'Instagram Direct (органика)', 6: 'WhatsApp (органика)', 7: 'Сайт', 8: 'Другое', 9: 'Facebook Messenger', 10: 'Telegram', 11: 'Google', 12: 'Комментарии Instagram (не лиды)', 13: 'Дубли (исключены)' };
+const EXCLUDED_CH = new Set([12, 13]);
 const isMetaLead = (l) => (l[7] || 1) <= 4;
 function addK(m, l) { m.kl++; if (l[4] === 1 || l[4] === 2) m.kq++; if (l[4] === 2) { m.kw++; m.kr += l[5] || 0; if (l[6]) (m.cs ||= new Set()).add(l[6]); } }
 // LTV: вся выручка клиента (все его оплаченные сделки за загруженный период) ÷ число клиентов, пришедших с рекламы
@@ -1011,7 +1012,7 @@ const plural = (n, a, b, c) => { const m10 = n % 10, m100 = n % 100; return m10 
 
 /* =============== 04 источники сделок =============== */
 const STAGE_LABEL = ['В работе', 'Квалифицирован', 'Продажа', 'Отказ'];
-const chColor = (ch) => (ch <= 4 ? css('--s1') : ch === 5 ? css('--s3') : ch === 6 ? css('--s4') : ch === 7 ? css('--s2') : css('--s-other'));
+const chColor = (ch) => (ch <= 4 ? css('--s1') : ch === 5 ? css('--s3') : ch === 6 ? css('--s4') : ch === 11 ? css('--s2') : css('--s-other'));
 const SRC = { ch: 'all', attr: 'all', limit: 50 };
 function renderSources() {
   const block = $('#srcBlock');
@@ -1025,20 +1026,22 @@ function renderSources() {
   const inRange = D.kommo.leads.filter((l) => l[0] >= S.from && l[0] <= S.to);
   const by = new Map();
   for (const l of inRange) { const k = l[7] || 1; if (!by.has(k)) by.set(k, z()); addK(by.get(k), l); }
-  const total = inRange.length || 1;
+  const total = inRange.filter((l) => !EXCLUDED_CH.has(l[7])).length || 1;
   const t = $('#srcTbl'); t.tHead.textContent = ''; t.tBodies[0].textContent = ''; t.tFoot.textContent = '';
   t.tHead.append(h('tr', {}, ['Канал', 'Сделки', 'Доля', 'Квал.', 'Продажи', 'Конверсия в продажу', 'Выручка', 'LTV'].map((x, i) => h('th', { class: i ? '' : 'dimc', text: x }))));
-  const rows = [...by.entries()].sort((a, b) => a[0] - b[0]);
+  const rows = [...by.entries()].sort((a, b) => (EXCLUDED_CH.has(a[0]) - EXCLUDED_CH.has(b[0])) || a[0] - b[0]);
   for (const [ch, m] of rows) {
+    const ex = EXCLUDED_CH.has(ch);
     const dot = h('span', { class: 'chdot' }); dot.style.background = chColor(ch);
     const tr = h('tr', { class: SRC.ch === String(ch) ? 'sel' : '' }, h('td', { class: 'dimc' }, dot, h('b', { text: CH_LABEL[ch] || ch })),
-      h('td', { class: 'num', text: fmt.int(m.kl) }), h('td', { class: 'num', text: fmt.pct(m.kl / total) }),
-      h('td', { class: 'num', text: fmt.int(m.kq) }), h('td', { class: 'num', text: fmt.int(m.kw) }),
-      h('td', { class: 'num', text: fmt.pct(div(m.kw, m.kl)) }), h('td', { class: 'num', text: fmt.money0(m.kr) }), h('td', { class: 'num', text: fmt.money0(ltvOf(m)) }));
+      h('td', { class: 'num', text: fmt.int(m.kl) }), h('td', { class: 'num', text: ex ? 'не учит.' : fmt.pct(m.kl / total) }),
+      h('td', { class: 'num', text: ex ? '—' : fmt.int(m.kq) }), h('td', { class: 'num', text: ex ? '—' : fmt.int(m.kw) }),
+      h('td', { class: 'num', text: ex ? '—' : fmt.pct(div(m.kw, m.kl)) }), h('td', { class: 'num', text: ex ? '—' : fmt.money0(m.kr) }), h('td', { class: 'num', text: ex ? '—' : fmt.money0(ltvOf(m)) }));
+    if (ex) tr.style.opacity = '.6';
     tr.addEventListener('click', () => { SRC.ch = SRC.ch === String(ch) ? 'all' : String(ch); $('#srcCh').value = SRC.ch; SRC.limit = 50; renderSources(); });
     t.tBodies[0].append(tr);
   }
-  const all = z(); for (const [, m] of rows) mergeM(all, m);
+  const all = z(); for (const [ch, m] of rows) if (!EXCLUDED_CH.has(ch)) mergeM(all, m);
   const metaM = z(); for (const [ch, m] of rows) if (ch <= 4) mergeM(metaM, m);
   t.tFoot.append(h('tr', {}, h('td', { class: 'dimc', text: `С рекламы Meta: ${fmt.int(metaM.kl)} из ${fmt.int(all.kl)}` }), h('td', { class: 'num', text: fmt.int(all.kl) }), h('td'),
     h('td', { class: 'num', text: fmt.int(all.kq) }), h('td', { class: 'num', text: fmt.int(all.kw) }), h('td', { class: 'num', text: fmt.pct(div(all.kw, all.kl)) }),
@@ -1050,7 +1053,7 @@ function renderSources() {
   list.sort((a, b) => (a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : 0));
   $('#srcCount').textContent = `${fmt.int(list.length)} ${plural(list.length, 'сделка', 'сделки', 'сделок')}`;
   const dt = $('#dealTbl'); dt.tHead.textContent = ''; dt.tBodies[0].textContent = '';
-  dt.tHead.append(h('tr', {}, ['Дата', 'Сделка', 'Канал', 'Почему так решено', 'Кампания', 'Этап', 'Сумма'].map((x, i) => h('th', { class: [0, 1, 2, 3, 4].includes(i) ? 'l' : '', style: [0, 1, 2, 3, 4].includes(i) ? 'text-align:left' : null, text: x }))));
+  dt.tHead.append(h('tr', {}, ['Дата', 'Сделка', 'Канал', 'Почему так решено', 'Кампания', 'Этап', 'Сумма'].map((x, i) => h('th', { style: i < 6 ? 'text-align:left' : null, text: x }))));
   for (const l of list.slice(0, SRC.limit)) {
     const camp = leadCamp(l), dot = h('span', { class: 'chdot' }); dot.style.background = chColor(l[7] || 1);
     const link = D.kommo.domain && l[8] ? h('a', { href: `https://${D.kommo.domain}/leads/detail/${l[8]}`, target: '_blank', rel: 'noopener', text: `#${l[8]} ↗` }) : (l[8] ? `#${l[8]}` : '—');
@@ -1058,7 +1061,7 @@ function renderSources() {
       h('td', { class: 'l num nw', text: fmt.date(l[0]) }), h('td', { class: 'l nw' }, link),
       h('td', { class: 'l' }, dot, CH_LABEL[l[7] || 1] || ''), h('td', { class: 'why', text: l[9] || '—' }),
       h('td', { class: 'l', text: camp ? D.campaigns[camp]?.n || camp : (isMetaLead(l) ? 'не привязана' : '—') }),
-      h('td', { text: STAGE_LABEL[l[4]] || '' }), h('td', { class: 'num', text: l[5] ? fmt.money0(l[5]) : '—' })));
+      h('td', { class: 'l', text: l[10] || STAGE_LABEL[l[4]] || '' }), h('td', { class: 'num', text: l[5] ? fmt.money0(l[5]) : '—' })));
   }
   if (!list.length) dt.tBodies[0].append(h('tr', {}, h('td', { colspan: 7, style: 'text-align:left;color:var(--text-3)', text: 'Нет сделок под выбранные условия' })));
   $('#dealMore').classList.toggle('hidden', list.length <= SRC.limit);
@@ -1190,7 +1193,7 @@ function initDash() {
   D.__hasSite = goalsUsed.has('SITE');
   if (!D.__hasSite) { delete MET.sl; delete MET.cpsl; }
   REV_BY_CONTACT = new Map();
-  if (HAS_K()) for (const l of D.kommo.leads) if (l[4] === 2 && l[6]) REV_BY_CONTACT.set(l[6], (REV_BY_CONTACT.get(l[6]) || 0) + (l[5] || 0));
+  if (HAS_K()) for (const l of D.kommo.leads) if (l[4] === 2 && l[6] && !EXCLUDED_CH.has(l[7])) REV_BY_CONTACT.set(l[6], (REV_BY_CONTACT.get(l[6]) || 0) + (l[5] || 0));
   $('#fSvc').onchange = (e) => { S.svc = e.target.value; update(); };
   $('#fGoal').onchange = (e) => { S.goal = e.target.value; update(); };
   $('#resetBtn').onclick = () => { S.svc = S.goal = 'all'; $('#fSvc').value = $('#fGoal').value = 'all'; update(); };

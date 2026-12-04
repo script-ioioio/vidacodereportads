@@ -148,9 +148,6 @@
         "publicidad",
         "реклам",
         "advert",
-        "fbclid",
-        "ctwa",
-        "ad_id",
         "facebook ad",
         "instagram ad",
         "vi su anuncio",
@@ -171,7 +168,47 @@
       "adGreetings": [],
       "readMessages": true,
       "messagesDays": 120,
-      "messagesPerTalk": 20
-    }
+      "messagesPerTalk": 20,
+      "metaClickIds": [
+        "fbclid",
+        "ctwa_clid",
+        "utm_source=facebook",
+        "utm_source=instagram",
+        "utm_source=fb",
+        "utm_source=ig"
+      ],
+      "googleKeywords": [
+        "google",
+        "adwords",
+        "gads"
+      ],
+      "googleClickIds": [
+        "gclid",
+        "gbraid",
+        "wbraid",
+        "gad_source",
+        "utm_source=google"
+      ],
+      "duplicateKeywords": [
+        "дубл",
+        "duplicate",
+        "dup"
+      ],
+      "commentKeywords": [
+        "оставил(а) комментарий",
+        "оставил комментарий",
+        "оставила комментарий",
+        "left a comment",
+        "commented on"
+      ],
+      "lossReasonFields": [
+        "причина отказа",
+        "lost reason",
+        "loss reason"
+      ]
+    },
+    "qualifiedFromStage": "квал",
+    "saleRule": "stage",
+    "saleFromStage": "пришел в клинику"
   }
 }

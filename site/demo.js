@@ -89,7 +89,9 @@ window.demoData = function () {
   for (let d = since; d <= until; d = addDays(d, 1)) {
     if (rnd() < 0.4) leads.push([d, null, null, null, rnd() < 0.2 ? 2 : 0, 0, 'ct' + Math.floor(rnd() * 900), 4, 100000 + leads.length, 'текст: «anuncio» · кампания не найдена']);
     if (rnd() < 0.6) leads.push([d, null, null, null, rnd() < 0.15 ? 2 : 0, rnd() < 0.15 ? 600 : 0, 'ct' + Math.floor(rnd() * 900), 5, 100000 + leads.length, 'чат Instagram, признаков рекламы нет']);
-    if (rnd() < 0.3) leads.push([d, null, null, null, 0, 0, null, 7, 100000 + leads.length, 'сайт: Форма на сайте']);
+    if (rnd() < 0.3) leads.push([d, null, null, null, rnd() < 0.3 ? 1 : 0, 0, null, 11, 100000 + leads.length, 'Google: «gclid»', rnd() < 0.3 ? 'Записан' : 'Новый лид']);
+    if (rnd() < 0.15) leads.push([d, null, null, null, 3, 0, null, 13, 100000 + leads.length, 'дубль (Дубль) — не учитывается', 'Отказ']);
+    if (rnd() < 0.25) leads.push([d, null, null, null, 3, 0, null, 12, 100000 + leads.length, 'комментарий в Instagram («Оставил(а) комментарий») — не лид', 'Отказ']);
     if (rnd() < 0.2) leads.push([d, null, null, null, 0, 0, null, 6, 100000 + leads.length, 'чат WhatsApp, признаков рекламы нет']);
   }
   return {

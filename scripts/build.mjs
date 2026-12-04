@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import zlib from 'node:zlib';
-import { ROOT, loadConfig, readJson, requireEnv } from './lib.mjs';
+import { ROOT, loadConfig, readJson, requireEnv, addDays } from './lib.mjs';
 
 requireEnv('DASHBOARD_PASSWORD');
 const cfg = await loadConfig();
@@ -54,12 +54,48 @@ for (const [id, a] of Object.entries(meta.adsets)) { put(id, { adset: id }); put
 for (const [id, c] of Object.entries(meta.campaigns)) { put(id, { campaign: id }); put(c.n, { campaign: id }); }
 
 const kc = cfg.kommo;
-const stageOf = (status) => {
-  if (kc.wonStatusIds.includes(status)) return 2;
-  if (kc.lostStatusIds.includes(status)) return 3;
-  if (kc.qualifiedStatusIds.includes(status)) return 1;
+const QUAL = new Set([...(kommo.qualified || []), ...(kc.qualifiedStatusIds || [])].map(Number));
+// Продажа: по умолчанию — заполнен «Бюджет» и сделка не в отказе (kommo.saleRule = "budget"); иначе — статус «Успешно»
+// Продажа (saleRule "stage"): сделка есть или была на этапе «Пришёл в клинику» или правее — по истории этапов.
+// Квал: есть или был на этапе «Квалифицированный лид» или правее. Отказ после квала/продажи всё равно засчитывается.
+const stageOf = (l) => {
+  const sale = kc.saleRule === 'budget' ? l.price > 0 && !kc.lostStatusIds.includes(l.status)
+    : kc.saleRule === 'won' ? kc.wonStatusIds.includes(l.status)
+    : l.everSale ?? kc.wonStatusIds.includes(l.status);
+  if (sale) return 2;
+  if (l.everQual ?? QUAL.has(l.status)) return 1;
+  if (kc.lostStatusIds.includes(l.status)) return 3;
   return 0;
 };
+// Кампания по услуге из названия сделки: кампании этой услуги, которые крутились в день заявки
+const spendByCampDay = new Map(), resByCampDay = new Map();
+for (const r of meta.rows) {
+  const c = meta.ads[r[1]]?.c; if (!c) continue;
+  const k = `${c}|${r[0]}`;
+  spendByCampDay.set(k, (spendByCampDay.get(k) || 0) + r[2]);
+  const res = resByCampDay.get(k) || { conv: 0, lead: 0 }; res.conv += r[6]; res.lead += r[8]; resByCampDay.set(k, res);
+}
+function campBySvc(svc, d, ch, lang) {
+  const want = ch === 1 ? ['LEADS'] : ch === 2 || ch === 3 ? ['MESSAGE'] : null;
+  let cands = Object.entries(meta.campaigns).filter(([, c]) => norm(c.svc) === norm(svc) && (!want || want.includes(c.goal)));
+  if (!cands.length) cands = Object.entries(meta.campaigns).filter(([, c]) => norm(c.svc) === norm(svc));
+  // язык из названия сделки (ES/ENG/RU) → предпочитаем кампании, где есть аудитория с этим языком
+  if (lang) { const withLang = cands.filter(([id]) => adsetByLang(id, lang)); if (withLang.length) cands = withLang; }
+  // крутились в день заявки или в предыдущие 2 дня
+  const days = [d, addDays(d, -1), addDays(d, -2)];
+  const active = cands.filter(([id]) => days.some((x) => spendByCampDay.get(`${id}|${x}`) > 0));
+  const pool = active.length ? active : cands;
+  if (!pool.length) return null;
+  const score = ([id]) => days.reduce((a, x) => { const r = resByCampDay.get(`${id}|${x}`); return a + (r ? (ch === 1 ? r.lead : ch === 2 || ch === 3 ? r.conv : r.lead + r.conv) : 0); }, 0);
+  return pool.sort((a, b) => score(b) - score(a))[0][0];
+}
+const LANG = { es: ['es', 'esp', 'spa'], en: ['en', 'eng'], eng: ['en', 'eng'], ru: ['ru', 'rus'], rus: ['ru', 'rus'] };
+function adsetByLang(campaign, lang) {
+  if (!lang) return null;
+  const keys = LANG[norm(lang)] || [norm(lang)];
+  const hit = Object.entries(meta.adsets).find(([, a]) => a.c === campaign && norm(a.n).split(/[^a-zа-я0-9+]+/i).some((w) => keys.includes(w)));
+  return hit?.[0] || null;
+}
 
 let attributed = 0;
 const leads = [];
@@ -86,15 +122,33 @@ if (kommo.enabled) {
     }
     // шаблон приветствия из рекламы → кампания или услуга
     if (!hit && l.greeting?.campaign && index.has(norm(l.greeting.campaign))) { hit = index.get(norm(l.greeting.campaign)); how = 'шаблон приветствия'; }
-    if (!hit && l.greeting?.service) { const c = svcCamp(l.greeting.service); if (c) { hit = { campaign: c }; how = 'шаблон приветствия (услуга)'; } }
+    // услуга из названия сделки («NAD+ | META | ES») или шаблона → кампания этой услуги, активная в день заявки; язык → аудитория
+    if (!hit && (l.svc || l.greeting?.service) && (typeof l.ch !== 'number' || l.ch <= 4)) {
+      const svc = l.svc || l.greeting.service;
+      const c = campBySvc(svc, l.d, l.ch, l.lang);
+      if (c) {
+        const as = adsetByLang(c, l.lang);
+        hit = as ? { adset: as } : { campaign: c };
+        how = `услуга «${svc}»${as ? ` + язык ${l.lang}` : ''} из названия сделки`;
+      }
+    }
+    let ch = typeof l.ch === 'number' ? l.ch : (l.ch === 'ig' ? 5 : 1);
+    let whyMeta = null;
+    // в поле сделки стоит кампания/объявление Meta → это лид с рекламы, даже если чат выглядел как органика
+    if (hit && !isMeta && [5, 6, 8, 9, 10].includes(ch) && /поле/.test(how)) {
+      ch = l.origin === 'wa' ? 2 : l.origin === 'ig' ? 3 : 4; whyMeta = `кампания Meta в ${how}`;
+    }
+    // сделки, не относящиеся к Meta (Google, сайт, органика, дубли, комментарии), к кампаниям не привязываем
+    if (ch > 4) hit = null;
+    // реклама «прочее» + кампания с целью «Лид-форма» → это лид-форма
+    if (ch === 4 && hit) { const cid = hit.campaign || meta.adsets[hit.adset]?.c || meta.ads[hit.ad]?.c; if (meta.campaigns[cid]?.goal === 'LEADS') ch = 1; }
     let ad = hit?.ad || null;
     let adset = hit?.adset || (ad ? meta.ads[ad].as : null);
     let campaign = hit?.campaign || (adset ? meta.adsets[adset]?.c : null) || (ad ? meta.ads[ad].c : null);
-    if (isMeta) { metaLeads++; if (hit) attributed++; }
-    const ch = typeof l.ch === 'number' ? l.ch : (l.ch === 'ig' ? 5 : 1);
-    const why = [l.why, how ? `кампания по: ${how}` : null].filter(Boolean).join(' · ');
-    // [дата, ad_id, adset_id, campaign_id, этап(0 новый,1 квал,2 продажа,3 отказ), сумма, id контакта, канал, id сделки, причина]
-    leads.push([l.d, ad, adset, campaign, stageOf(l.status), l.price, l.contact || null, ch, l.id, why]);
+    if (ch <= 4) { metaLeads++; if (hit) attributed++; }
+    const why = whyMeta || [l.why, hit && how ? `кампания по: ${how}` : null].filter(Boolean).join(' · ');
+    // [дата, ad_id, adset_id, campaign_id, этап(0 новый,1 квал,2 продажа,3 отказ), сумма, id контакта, канал, id сделки, причина, этап в Kommo]
+    leads.push([l.d, ad, adset, campaign, stageOf(l), l.price, l.contact || null, ch, l.id, why, l.statusName || '']);
   }
   console.log(`🔗 Kommo: сделок с рекламы Meta ${metaLeads}, из них привязано к кампании ${attributed}; всего сделок ${leads.length}`);
 }

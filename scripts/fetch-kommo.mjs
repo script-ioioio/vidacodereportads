@@ -35,10 +35,10 @@ async function get(path, params = {}, attempt = 0) {
   await sleep(160); // лимит Kommo ~7 запросов/сек
   return res.json();
 }
-async function pages(path, params, key, maxPages = 400) {
+async function pages(path, params, key, maxPages = 400, limit = '250') {
   const out = [];
   for (let page = 1; page <= maxPages; page++) {
-    const b = await get(path, { ...params, limit: '250', page: String(page) });
+    const b = await get(path, { ...params, limit, page: String(page) });
     const batch = b?._embedded?.[key] || [];
     out.push(...batch);
     if (!b?._links?.next || !batch.length) break;
@@ -46,24 +46,53 @@ async function pages(path, params, key, maxPages = 400) {
   return out;
 }
 
-const lc = (x) => String(x ?? '').toLowerCase();
+const lc = (x) => String(x ?? '').toLowerCase().replace(/ё/g, 'е');
 const has = (text, words) => { const t = lc(text); return (words || []).find((w) => w && t.includes(lc(w))) || null; };
 
 // ---------- 1. Воронки и статусы
 const pipes = await get('/leads/pipelines');
 const statusNames = {};
-console.log('📋 Воронки и статусы Kommo (id → название):');
+// Квал. лиды = этап, в названии которого есть K.qualifiedFromStage (по умолчанию «квал»), и все этапы правее него
+const QFROM = lc(K.qualifiedFromStage || 'квал');
+const SFROM = lc(K.saleFromStage || 'пришел в клинику');
+const qualified = new Set((K.qualifiedStatusIds || []).map(Number));
+const saleStages = new Set();
+console.log('📋 Воронки и этапы Kommo (id → название), ✓ = квал. лид, 💰 = продажа):');
 for (const p of pipes?._embedded?.pipelines || []) {
-  console.log(`  Воронка ${p.id}: ${p.name}`);
-  for (const s of p._embedded?.statuses || []) { statusNames[s.id] = s.name; console.log(`     статус ${s.id}: ${s.name}`); }
+  const st = [...(p._embedded?.statuses || [])].sort((a, b) => a.sort - b.sort);
+  const from = st.find((x) => lc(x.name).includes(QFROM));
+  const sfrom = st.find((x) => lc(x.name).includes(SFROM));
+  for (const x of st) {
+    statusNames[x.id] = x.name;
+    if (from && x.sort >= from.sort && x.id !== 143) qualified.add(x.id);
+    if (sfrom && x.sort >= sfrom.sort && x.id !== 143) saleStages.add(x.id);
+  }
+  qualified.add(142);
+  console.log(`  Воронка ${p.id}: ${p.name} — квал. с «${from?.name || 'не найден'}», продажа с «${sfrom?.name || 'не найден'}»`);
+  for (const x of st) console.log(`     ${saleStages.has(x.id) ? '💰' : qualified.has(x.id) ? '✓ ' : '  '} ${x.id}: ${x.name}`);
 }
 
 // ---------- 2. Все сделки за период
-const leadParams = { with: 'contacts,source', 'filter[created_at][from]': String(sinceTs) };
+const leadParams = { with: 'contacts,source,loss_reason', 'filter[created_at][from]': String(sinceTs) };
 (K.pipelineIds || []).forEach((id, i) => { leadParams[`filter[pipeline_id][${i}]`] = String(id); });
 const rawLeads = await pages('/leads', leadParams, 'leads');
 console.log(`📦 Сделок за период: ${rawLeads.length}`);
 const leadIds = new Set(rawLeads.map((l) => l.id));
+
+// ---------- 2б. История этапов: через какие этапы сделка проходила (для «был или есть в колонке»)
+const passed = new Map(); // lead_id → Set(status_id)
+try {
+  const ev = await pages('/events', { 'filter[type]': 'lead_status_changed', 'filter[entity]': 'lead', 'filter[created_at][from]': String(sinceTs) }, 'events', 600, '100');
+  for (const e of ev) {
+    if (!leadIds.has(e.entity_id)) continue;
+    const set = passed.get(e.entity_id) || new Set();
+    for (const v of [...(e.value_after || []), ...(e.value_before || [])]) if (v?.lead_status?.id) set.add(v.lead_status.id);
+    passed.set(e.entity_id, set);
+  }
+  console.log(`🕓 Смен этапов за период: ${ev.length}`);
+} catch (e) {
+  console.log(`🕓 История этапов не прочитана: ${e.message.slice(0, 120)} — квал/продажа по текущему этапу`);
+}
 
 // ---------- 3. Примечания (комментарии) к сделкам
 const notesBy = new Map();
@@ -123,21 +152,25 @@ if (C.readMessages !== false && talksBy.size) {
 }
 
 // ---------- 5. Классификация источника
-const CH = { meta_form: 1, meta_wa: 2, meta_ig: 3, meta_other: 4, ig: 5, wa: 6, site: 7, other: 8, fb: 9, tg: 10 };
+const CH = { meta_form: 1, meta_wa: 2, meta_ig: 3, meta_other: 4, ig: 5, wa: 6, site: 7, other: 8, fb: 9, tg: 10, google: 11, comment: 12, dup: 13 };
 const greetings = (C.adGreetings || []).filter((g) => g?.text);
 const originType = (o) => {
   const x = lc(o);
+  if (/comment|коммент/.test(x)) return 'comment';
   if (/insta/.test(x)) return 'ig';
   if (/waba|whats|wa_|^wa$/.test(x)) return 'wa';
   if (/facebook|messenger|fb/.test(x)) return 'fb';
   if (/telegram/.test(x)) return 'tg';
   return x ? 'other' : null;
 };
+const talkOrigins = new Map();
+for (const ts of talksBy.values()) for (const t of ts) talkOrigins.set(t.origin || '(пусто)', (talkOrigins.get(t.origin || '(пусто)') || 0) + 1);
 const counts = {};
 const leads = [];
 for (const l of rawLeads) {
   const tags = (l._embedded?.tags || []).map((t) => t.name).filter(Boolean);
   const source = l._embedded?.source?.name || '';
+  const loss = l._embedded?.loss_reason?.[0]?.name || l._embedded?.loss_reason?.name || '';
   const fields = {};
   for (const f of l.custom_fields_values || []) {
     const val = f.values?.[0]?.value;
@@ -149,43 +182,69 @@ for (const l of rawLeads) {
   const notes = notesBy.get(l.id) || [];
   const msgs = msgsBy.get(l.id) || [];
   const talks = talksBy.get(l.id) || [];
-  const origin = originType(talks[0]?.origin) || originType(source) || null;
-  const allText = [l.name, source, ...Object.values(fields), ...notes, ...msgs].join(' \n ');
+  const tagStr = tags.join(' '), fieldStr = Object.entries(fields).map(([k, v]) => `${k}=${v}`).join(' ');
+  let origin = originType(talks[0]?.origin) || originType(source) || null;
+  const commentText = has([...notes, ...msgs].join(' '), C.commentKeywords) || (/comment|коммент/i.test(source) ? source : null);
+  if (commentText) origin = 'comment';
 
-  // сигналы «пришло с рекламы Meta» — по порядку надёжности
-  let why = null, greeting = null;
-  const metaTag = tags.find((t) => (C.metaTags || K.metaTags || ['META']).map(lc).includes(lc(t)));
-  if (metaTag) why = `тег ${metaTag}`;
-  if (!why && has(source, C.metaSourceKeywords)) why = `источник: ${source}`;
-  const utm = fields.utm_source || fields['utm source'];
-  if (!why && utm && has(utm, C.metaUtmSources)) why = `utm_source=${utm}`;
-  if (!why && msgs.length) {
-    greeting = greetings.find((g) => msgs.some((m) => lc(m).includes(lc(g.text))));
-    if (greeting) why = `шаблон приветствия: «${greeting.text.slice(0, 40)}»`;
+  const parts = String(l.name || '').split('|').map((x) => x.trim()).filter(Boolean);
+  const nameMeta = parts.length > 1 && parts.some((x) => (C.metaTags || ['META']).some((t) => lc(x) === lc(t)));
+  const lang = parts.find((x) => /^(es|en|eng|ru|rus|esp|ca|cat|fr|de|it)$/i.test(x)) || null;
+  const svcName = nameMeta ? parts.find((x) => !(C.metaTags || ['META']).some((t) => lc(x) === lc(t)) && x !== lang) || null : null;
+  let ch = null, why = null, greeting = null;
+  // 0) дубли — исключаем
+  const lossField = (C.lossReasonFields || ['причина отказа', 'lost reason']).map((f) => fields[lc(f)]).filter(Boolean).join(' ');
+  const dup = has([loss, lossField, tagStr].join(' '), C.duplicateKeywords);
+  if (dup) { ch = 'dup'; why = `дубль (${lossField || loss || 'тег'}) — не учитывается`; }
+  // 1) комментарий под постом/рекламой — не лид
+  else if (origin === 'comment') { ch = 'comment'; why = `комментарий в Instagram${commentText ? ` («${commentText}»)` : ''} — не лид`; }
+  else {
+    // 2) Google — раньше любых признаков Meta
+    const g = has([source, tagStr, fields.utm_source || ''].join(' '), C.googleKeywords) || has(fieldStr, C.googleClickIds);
+    if (g) { ch = 'google'; why = `Google: «${g}»`; }
   }
-  if (!why) { const w = has(allText, C.metaTextKeywords); if (w) why = `текст: «${w}»`; }
-
-  let ch;
-  if (why) {
-    const isForm = has(source, C.leadFormSourceKeywords) || has(allText, ['lead ads', 'leadgen', 'лид-форм', 'lead form', 'instant form']);
-    ch = isForm ? 'meta_form' : origin === 'wa' ? 'meta_wa' : origin === 'ig' ? 'meta_ig' : 'meta_other';
-  } else if (origin === 'ig') { ch = 'ig'; why = 'чат Instagram, признаков рекламы нет'; }
-  else if (origin === 'wa') { ch = 'wa'; why = 'чат WhatsApp, признаков рекламы нет'; }
-  else if (origin === 'fb') { ch = 'fb'; why = 'чат Facebook Messenger'; }
-  else if (origin === 'tg') { ch = 'tg'; why = 'чат Telegram'; }
-  else if (has([source, ...tags].join(' '), C.websiteKeywords)) { ch = 'site'; why = `сайт: ${source || tags.join(', ')}`; }
-  else { ch = 'other'; why = source ? `источник: ${source}` : 'нет признаков источника'; }
+  if (!ch) {
+    // 3) сильные признаки Meta
+    // тег, содержащий META («META», «META ADS»…), или название вида «NAD+ | META | ES»
+    const metaTag = tags.find((t) => (C.metaTags || ['META']).some((m) => new RegExp(`(^|[^a-zа-я])${m}([^a-zа-я]|$)`, 'i').test(t)));
+    if (metaTag) why = `тег ${metaTag}`;
+    if (!why && nameMeta) why = `название: ${l.name}`;
+    if (!why && has(source, C.metaSourceKeywords)) why = `источник: ${source}`;
+    const utm = fields.utm_source || fields['utm source'];
+    if (!why && utm && has(utm, C.metaUtmSources)) why = `utm_source=${utm}`;
+    if (!why && msgs.length) {
+      greeting = greetings.find((gr) => msgs.some((m) => lc(m).includes(lc(gr.text))));
+      if (greeting) why = `шаблон приветствия: «${greeting.text.slice(0, 40)}»`;
+    }
+    if (!why) { const w = has(fieldStr, C.metaClickIds); if (w) why = `метка клика Meta в поле: «${w}»`; }
+    // 4) слабые признаки — только в сообщениях самого клиента
+    if (!why) { const w = has(msgs.join(' '), C.metaTextKeywords); if (w) why = `клиент написал: «${w}»`; }
+    if (why) {
+      const isForm = has(source, C.leadFormSourceKeywords);
+      ch = isForm ? 'meta_form' : origin === 'wa' ? 'meta_wa' : origin === 'ig' ? 'meta_ig' : 'meta_other';
+    } else if (origin === 'ig') { ch = 'ig'; why = 'чат Instagram, признаков рекламы нет'; }
+    else if (origin === 'wa') { ch = 'wa'; why = 'чат WhatsApp, признаков рекламы нет'; }
+    else if (origin === 'fb') { ch = 'fb'; why = 'чат Facebook Messenger'; }
+    else if (origin === 'tg') { ch = 'tg'; why = 'чат Telegram'; }
+    else if (has([source, tagStr].join(' '), C.websiteKeywords)) { ch = 'site'; why = `сайт: ${source || tagStr}`; }
+    else { ch = 'other'; why = source ? `источник: ${source}` : 'нет признаков источника'; }
+  }
   counts[ch] = (counts[ch] || 0) + 1;
 
   leads.push({
     id: l.id,
     d: dateInTz(l.created_at * 1000, tz),
     status: l.status_id,
+    statusName: statusNames[l.status_id] || '',
+    everQual: [l.status_id, ...(passed.get(l.id) || [])].some((x) => qualified.has(x)),
+    everSale: saleStages.size ? [l.status_id, ...(passed.get(l.id) || [])].some((x) => saleStages.has(x)) : null,
     pipeline: l.pipeline_id,
     price: Number(l.price || 0),
     contact: l._embedded?.contacts?.find((c) => c.is_main)?.id || l._embedded?.contacts?.[0]?.id || null,
-    ch: CH[ch], why,
+    ch: CH[ch], why, origin,
     greeting: greeting ? { campaign: greeting.campaign || null, service: greeting.service || null } : null,
+    svc: svcName || greeting?.service || null,
+    lang,
     name: l.name || '',
     fields,
     texts: [...notes, ...msgs], // только для поиска кампании на этапе сборки, в дашборд не уходит
@@ -193,7 +252,7 @@ for (const l of rawLeads) {
 }
 
 console.log('🧭 Источники сделок по итогам разбора:');
-const LABEL = { meta_form: 'Meta · лид-форма', meta_wa: 'Meta · реклама → WhatsApp', meta_ig: 'Meta · реклама → Instagram', meta_other: 'Meta · реклама (прочее)', ig: 'Instagram Direct (органика)', wa: 'WhatsApp (органика)', fb: 'Facebook Messenger', tg: 'Telegram', site: 'Сайт', other: 'Другое' };
+const LABEL = { google: 'Google', comment: 'Комментарии Instagram (не лиды)', dup: 'Дубли (исключены)', meta_form: 'Meta · лид-форма', meta_wa: 'Meta · реклама → WhatsApp', meta_ig: 'Meta · реклама → Instagram', meta_other: 'Meta · реклама (прочее)', ig: 'Instagram Direct (органика)', wa: 'WhatsApp (органика)', fb: 'Facebook Messenger', tg: 'Telegram', site: 'Сайт', other: 'Другое' };
 Object.entries(counts).sort((a, b) => b[1] - a[1]).forEach(([k, n]) => console.log(`  ${LABEL[k]}: ${n}`));
 
 const tagCount = new Map(), srcCount = new Map(), fieldNames = new Set();
@@ -202,9 +261,10 @@ for (const l of rawLeads) {
   const s = l._embedded?.source?.name || '(без источника)'; srcCount.set(s, (srcCount.get(s) || 0) + 1);
   (l.custom_fields_values || []).forEach((f) => fieldNames.add(`${f.field_id}: ${f.field_name}${f.field_code ? ` (${f.field_code})` : ''}`));
 }
+console.log('💬 Каналы чатов (origin):'); [...talkOrigins].sort((a, b) => b[1] - a[1]).forEach(([t, n]) => console.log(`  ${t}: ${n}`));
 console.log('🔖 Теги:'); [...tagCount].sort((a, b) => b[1] - a[1]).slice(0, 30).forEach(([t, n]) => console.log(`  ${t}: ${n}`));
 console.log('📥 Источники Kommo:'); [...srcCount].sort((a, b) => b[1] - a[1]).slice(0, 30).forEach(([t, n]) => console.log(`  ${t}: ${n}`));
 console.log('🏷️ Поля сделок:'); [...fieldNames].sort().forEach((f) => console.log(`  ${f}`));
 
-await writeJson('kommo.json', { enabled: true, domain: DOMAIN, statusNames, leads });
+await writeJson('kommo.json', { enabled: true, domain: DOMAIN, statusNames, qualified: [...qualified], saleStages: [...saleStages], leads });
 console.log(`✅ Kommo: ${leads.length} сделок разобрано`);
