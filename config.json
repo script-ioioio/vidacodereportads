@@ -205,7 +205,22 @@
         "причина отказа",
         "lost reason",
         "loss reason"
-      ]
+      ],
+      "testKeywords": [
+        "test",
+        "тест",
+        "тестовая",
+        "тестовый",
+        "prueba"
+      ],
+      "leadIdFields": [
+        "lead id",
+        "leadgen id",
+        "leadgen_id",
+        "meta lead id"
+      ],
+      "followupDays": 30,
+      "metaTrackingFieldPattern": "(meta ads|facebook ads|^ad[ _]?id$|campaign[ _]?id|ad ?set[ _]?id|creative[ _]?id|ctwa|fbclid|leadgen)"
     },
     "qualifiedFromStage": "квал",
     "saleRule": "stage",

@@ -108,7 +108,11 @@ if (kommo.enabled) {
     if (l.d < meta.range.since || l.d > meta.range.until) continue;
     const isMeta = typeof l.ch === 'number' ? l.ch <= 4 : l.ch !== 'ig';
     let hit = null, how = null;
-    for (const f of kc.attributionFields) {
+    // 1) Lead ID → точное объявление из Meta Lead Ads API
+    if (l.metaAd && meta.ads[l.metaAd]) { hit = { ad: l.metaAd }; how = 'Lead ID (Meta)'; }
+    else if (l.metaAdset && meta.adsets[l.metaAdset]) { hit = { adset: l.metaAdset }; how = 'Lead ID (Meta)'; }
+    else if (l.metaCampaign && meta.campaigns[l.metaCampaign]) { hit = { campaign: l.metaCampaign }; how = 'Lead ID (Meta)'; }
+    if (!hit) for (const f of kc.attributionFields) {
       const v = l.fields[norm(f)];
       if (v && index.has(norm(v))) { hit = index.get(norm(v)); how = `поле «${f}»`; break; }
     }

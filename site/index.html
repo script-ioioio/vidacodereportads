@@ -417,7 +417,7 @@ html { background: var(--bg); }
     <section class="block" id="srcBlock">
       <div class="eyebrow">04 / CRM</div>
       <h2 class="sec">Источники сделок</h2>
-      <p class="lead-txt" id="srcLead">Все сделки Kommo за период: откуда пришли и почему так решено. Дубли и комментарии в Instagram не считаются. Квал. лиды — этап «Квал» и всё правее. Метрики CRM в сводке — только по сделкам с рекламы Meta.</p>
+      <p class="lead-txt" id="srcLead">Все сделки Kommo за период: откуда пришли и почему так решено. В метрики CRM идут только сделки, которые на 100% с рекламы Meta (Lead ID, данные «Статистики», тег META ADS, название «услуга | META | язык»). Дубли, тестовые, комментарии и повторные переписки того же клиента не считаются. Квал. лиды — этап «Квал» и всё правее. Метрики CRM в сводке — только по сделкам с рекламы Meta.</p>
       <div class="card" style="margin-bottom:16px">
         <div class="card-hd"><h3>По каналам</h3></div>
         <div class="card-bd"><div class="tbl-scroll"><table class="bd-table" id="srcTbl"><thead></thead><tbody></tbody><tfoot></tfoot></table></div></div>
@@ -515,23 +515,35 @@ const MET = {
   pv:     { l: 'Посещения профиля IG', hint: 'Сколько раз открыли профиль Instagram после взаимодействия с рекламой', f: () => fmt.int },
   cppv:   { l: 'Цена посещения профиля', f: () => fmt.money, calc: (m) => div(m.spend, m.pv), low: 1 },
   kl:     { l: 'Лиды CRM с рекламы', hint: 'Сделки Kommo, которые разбор определил как пришедшие с рекламы Meta (см. блок «Источники сделок»)', f: () => fmt.int, crm: 1 },
-  cpkl:   { l: 'Цена лида CRM', f: () => fmt.money, calc: (m) => div(m.spend, m.kl), low: 1, crm: 1 },
   kq:     { l: 'Квал. лиды', hint: 'Сделки, которые есть или были на этапе «Квалифицированный лид» или правее (даже если потом ушли в отказ)', f: () => fmt.int, crm: 1 },
   cpkq:   { l: 'Стоимость квал. лида', f: () => fmt.money, calc: (m) => div(m.spend, m.kq), low: 1, crm: 1 },
   kw:     { l: 'Продажи', hint: 'Сделки с рекламы Meta, которые есть или были на этапе «Пришёл в клинику» или правее', f: () => fmt.int, crm: 1 },
-  cpkw:   { l: 'Стоимость продажи', f: () => fmt.money, calc: (m) => div(m.spend, m.kw), low: 1, crm: 1 },
+  cpkw:   { l: 'Стоимость продажи', hint: 'Расход только тех кампаний Meta, из которых пришли продажи ÷ число этих продаж', f: () => fmt.money, calc: cpsOf, low: 1, crm: 1 },
   kr:     { l: 'Выручка CRM', hint: 'Сумма поля «Бюджет» по продажам', f: () => fmt.money0, crm: 1 },
   ltv:    { l: 'LTV', hint: 'Сколько в среднем принёс клиент с рекламы: все его оплаченные сделки в Kommo ÷ число клиентов', f: () => fmt.money0, calc: ltvOf, crm: 1 },
 };
 const val = (m, k) => (MET[k].calc ? MET[k].calc(m) : m[k]);
 const RESULT_UNIT = { conv: 'перепис.', lead: 'лидов', sl: 'лидов с сайта', link: 'кликов', fol: 'подпис.', clicks: 'кликов', impr: 'показов', pv: 'посещ.' };
 const z = () => ({ spend: 0, impr: 0, clicks: 0, link: 0, conv: 0, repl: 0, lead: 0, fol: 0, pv: 0, sl: 0, kl: 0, km: 0, ki: 0, kq: 0, kw: 0, kr: 0, cs: null });
-function mergeM(m, x) { for (const f in m) { if (f === 'cs') { if (x.cs) { m.cs ||= new Set(); x.cs.forEach((c) => m.cs.add(c)); } } else m[f] += x[f] || 0; } }
-function addM(m, r, o) { m.spend += r[o]; m.impr += r[o + 1]; m.clicks += r[o + 2]; m.link += r[o + 3]; m.conv += r[o + 4]; m.repl += r[o + 5]; m.lead += r[o + 6]; m.fol += r[o + 7]; m.pv += r[o + 8] || 0; m.sl += r[o + 9] || 0; }
-const CH_LABEL = { 1: 'Meta · лид-форма', 2: 'Meta · реклама → WhatsApp', 3: 'Meta · реклама → Instagram', 4: 'Meta · реклама (прочее)', 5: 'Instagram Direct (органика)', 6: 'WhatsApp (органика)', 7: 'Сайт', 8: 'Другое', 9: 'Facebook Messenger', 10: 'Telegram', 11: 'Google', 12: 'Комментарии Instagram (не лиды)', 13: 'Дубли (исключены)' };
-const EXCLUDED_CH = new Set([12, 13]);
+function mergeM(m, x) {
+  for (const f in m) {
+    if (f === 'cs') { if (x.cs) { m.cs ||= new Set(); x.cs.forEach((c) => m.cs.add(c)); } }
+    else if (f === 'cm' || f === 'ck') { if (x[f]) { m[f] ||= {}; for (const k in x[f]) m[f][k] = (m[f][k] || 0) + x[f][k]; } }
+    else m[f] += x[f] || 0;
+  }
+}
+// Цена продажи: расход ТОЛЬКО тех кампаний, из которых пришли продажи ÷ число этих продаж
+function cpsOf(m) {
+  if (!m.ck || !m.cm) return null;
+  let spend = 0, sales = 0;
+  for (const c in m.ck) { sales += m.ck[c]; spend += m.cm[c] || 0; }
+  return sales ? spend / sales : null;
+}
+function addM(m, r, o, cid) { if (cid) { m.cm ||= {}; m.cm[cid] = (m.cm[cid] || 0) + r[o]; } m.spend += r[o]; m.impr += r[o + 1]; m.clicks += r[o + 2]; m.link += r[o + 3]; m.conv += r[o + 4]; m.repl += r[o + 5]; m.lead += r[o + 6]; m.fol += r[o + 7]; m.pv += r[o + 8] || 0; m.sl += r[o + 9] || 0; }
+const CH_LABEL = { 1: 'Meta · лид-форма', 2: 'Meta · реклама → WhatsApp', 3: 'Meta · реклама → Instagram', 4: 'Meta · реклама (прочее)', 5: 'Instagram Direct (органика)', 6: 'WhatsApp (органика)', 7: 'Сайт', 8: 'Другое', 9: 'Facebook Messenger', 10: 'Telegram', 11: 'Google', 12: 'Комментарии Instagram (не лиды)', 13: 'Дубли (исключены)', 14: 'Тестовые (исключены)', 15: 'Возможно реклама (проверить)', 16: 'Переписка после заявки (тот же клиент)' };
+const EXCLUDED_CH = new Set([12, 13, 14, 16]);
 const isMetaLead = (l) => (l[7] || 1) <= 4;
-function addK(m, l) { m.kl++; if (l[4] === 1 || l[4] === 2) m.kq++; if (l[4] === 2) { m.kw++; m.kr += l[5] || 0; if (l[6]) (m.cs ||= new Set()).add(l[6]); } }
+function addK(m, l) { if (l[4] === 2) { const c = leadCamp(l); if (c) { m.ck ||= {}; m.ck[c] = (m.ck[c] || 0) + 1; } } m.kl++; if (l[4] === 1 || l[4] === 2) m.kq++; if (l[4] === 2) { m.kw++; m.kr += l[5] || 0; if (l[6]) (m.cs ||= new Set()).add(l[6]); } }
 // LTV: вся выручка клиента (все его оплаченные сделки за загруженный период) ÷ число клиентов, пришедших с рекламы
 let REV_BY_CONTACT = new Map();
 function ltvOf(m) {
@@ -574,9 +586,9 @@ function compute(from, to, full = true) {
   for (const r of D.rows) {
     if (r[0] < from || r[0] > to) continue;
     const a = D.ads[r[1]]; if (!a || !passCamp(a.c)) continue;
-    addM(tot, r, 2);
+    addM(tot, r, 2, a.c);
     if (!full) continue;
-    addM(g(day, r[0]), r, 2); addM(g(camp, a.c), r, 2); addM(g(adset, a.as), r, 2); addM(g(ad, r[1]), r, 2);
+    addM(g(day, r[0]), r, 2, a.c); addM(g(camp, a.c), r, 2, a.c); addM(g(adset, a.as), r, 2, a.c); addM(g(ad, r[1]), r, 2, a.c);
   }
   if (HAS_K()) for (const l of D.kommo.leads) {
     if (l[0] < from || l[0] > to || !isMetaLead(l)) continue;
@@ -635,13 +647,13 @@ function aggregate(dims, from, to, withDay = false, ign = null) {
     for (const r of D.rows) {
       if (r[0] < from || r[0] > to) continue;
       const a = D.ads[r[1]]; if (!a || !passCamp(a.c, ign)) continue;
-      for (const m of put(dims.map((d) => campVal(d, a.c)), r[0])) addM(m, r, 2);
+      for (const m of put(dims.map((d) => campVal(d, a.c)), r[0])) addM(m, r, 2, a.c);
     }
     if (HAS_K()) for (const l of D.kommo.leads) {
       if (l[0] < from || l[0] > to || !isMetaLead(l)) continue;
       const c = leadCamp(l);
-      if (c ? !passCamp(c, ign) : filtersOn(ign)) continue;
-      const parts = c ? dims.map((d) => campVal(d, c)) : dims.map((_, i) => (i === 0 ? 'Без атрибуции (CRM)' : '—'));
+      if (!c || !passCamp(c, ign)) continue; // сделки без кампании в разбивку не попадают
+      const parts = dims.map((d) => campVal(d, c));
       for (const m of put(parts, l[0])) addK(m, l);
     }
   } else if (hasDemo(src)) {
@@ -755,7 +767,7 @@ function drawChart(el, { dates, series, type, fmtY, fmtV }) {
 /* =============== 01 сводка =============== */
 function kpiList() {
   const k = ['spend', 'impr', 'cpm', 'link', 'ctr', 'cpc', 'conv', 'cpconv', 'lead', 'cplead', 'sl', 'cpsl', 'fol', 'cpfol', 'pv', 'cppv'];
-  if (HAS_K()) k.push('kl', 'cpkl', 'kq', 'cpkq', 'kw', 'cpkw', 'kr', 'ltv');
+  if (HAS_K()) k.push('kl', 'kq', 'cpkq', 'kw', 'cpkw', 'kr', 'ltv');
   return k.filter((x) => MET[x]);
 }
 function renderKpis(cur, prev) {
@@ -779,7 +791,7 @@ function renderKpis(cur, prev) {
     h('div', { class: 'crm-off-t', text: 'Появятся после подключения Kommo: добавьте секреты KOMMO_DOMAIN и KOMMO_TOKEN' })));
 }
 
-const DEFAULT_COLS = ['spend', 'impr', 'cpm', 'link', 'ctr', 'cpc', 'conv', 'cpconv', 'lead', 'cplead', 'sl', 'cpsl', 'fol', 'pv', 'kl', 'cpkl', 'kq', 'cpkq', 'kw', 'cpkw', 'ltv'];
+const DEFAULT_COLS = ['spend', 'impr', 'cpm', 'link', 'ctr', 'cpc', 'conv', 'cpconv', 'lead', 'cplead', 'sl', 'cpsl', 'fol', 'pv', 'kl', 'kq', 'cpkq', 'kw', 'cpkw', 'ltv'];
 let COLS = (() => { try { const v = JSON.parse(localStorage.getItem('dim_cols')); if (Array.isArray(v) && v.length) return v; } catch {} return DEFAULT_COLS; })();
 const saveCols = () => { try { localStorage.setItem('dim_cols', JSON.stringify(COLS)); } catch {} };
 function dimCols(crm) {
@@ -1012,8 +1024,8 @@ const plural = (n, a, b, c) => { const m10 = n % 10, m100 = n % 100; return m10 
 
 /* =============== 04 источники сделок =============== */
 const STAGE_LABEL = ['В работе', 'Квалифицирован', 'Продажа', 'Отказ'];
-const chColor = (ch) => (ch <= 4 ? css('--s1') : ch === 5 ? css('--s3') : ch === 6 ? css('--s4') : ch === 11 ? css('--s2') : css('--s-other'));
-const SRC = { ch: 'all', attr: 'all', limit: 50 };
+const chColor = (ch) => (ch <= 4 ? css('--s1') : ch === 15 ? css('--s2') : ch === 5 ? css('--s3') : ch === 6 ? css('--s4') : ch === 11 ? css('--s2') : css('--s-other'));
+const SRC = { ch: 'meta', attr: 'all', limit: 50 };
 function renderSources() {
   const block = $('#srcBlock');
   if (!HAS_K()) {
@@ -1038,7 +1050,7 @@ function renderSources() {
       h('td', { class: 'num', text: ex ? '—' : fmt.int(m.kq) }), h('td', { class: 'num', text: ex ? '—' : fmt.int(m.kw) }),
       h('td', { class: 'num', text: ex ? '—' : fmt.pct(div(m.kw, m.kl)) }), h('td', { class: 'num', text: ex ? '—' : fmt.money0(m.kr) }), h('td', { class: 'num', text: ex ? '—' : fmt.money0(ltvOf(m)) }));
     if (ex) tr.style.opacity = '.6';
-    tr.addEventListener('click', () => { SRC.ch = SRC.ch === String(ch) ? 'all' : String(ch); $('#srcCh').value = SRC.ch; SRC.limit = 50; renderSources(); });
+    tr.addEventListener('click', () => { SRC.ch = SRC.ch === String(ch) ? 'meta' : String(ch); $('#srcCh').value = SRC.ch; SRC.limit = 50; renderSources(); });
     t.tBodies[0].append(tr);
   }
   const all = z(); for (const [ch, m] of rows) if (!EXCLUDED_CH.has(ch)) mergeM(all, m);
@@ -1048,7 +1060,7 @@ function renderSources() {
     h('td', { class: 'num', text: fmt.money0(all.kr) }), h('td', { class: 'num', text: fmt.money0(ltvOf(all)) })));
 
   // список сделок
-  let list = inRange.filter((l) => (SRC.ch === 'all' || String(l[7] || 1) === SRC.ch) &&
+  let list = inRange.filter((l) => (SRC.ch === 'all' || (SRC.ch === 'meta' ? isMetaLead(l) : String(l[7] || 1) === SRC.ch)) &&
     (SRC.attr === 'all' || (SRC.attr === 'yes' ? !!leadCamp(l) : !leadCamp(l) && isMetaLead(l))));
   list.sort((a, b) => (a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : 0));
   $('#srcCount').textContent = `${fmt.int(list.length)} ${plural(list.length, 'сделка', 'сделки', 'сделок')}`;
@@ -1068,7 +1080,7 @@ function renderSources() {
 }
 function initSources() {
   const chs = HAS_K() ? [...new Set(D.kommo.leads.map((l) => l[7] || 1))].sort((a, b) => a - b) : [];
-  fillSelect($('#srcCh'), [['all', 'Все каналы'], ...chs.map((c) => [String(c), CH_LABEL[c] || c])], SRC.ch);
+  fillSelect($('#srcCh'), [['meta', 'Только с рекламы Meta (100%)'], ['all', 'Все сделки'], ...chs.map((c) => [String(c), CH_LABEL[c] || c])], SRC.ch);
   fillSelect($('#srcAttr'), [['all', 'Любая привязка'], ['yes', 'Привязаны к кампании'], ['no', 'С рекламы, но без кампании']], SRC.attr);
   $('#srcCh').onchange = (e) => { SRC.ch = e.target.value; SRC.limit = 50; renderSources(); };
   $('#srcAttr').onchange = (e) => { SRC.attr = e.target.value; SRC.limit = 50; renderSources(); };
@@ -1097,6 +1109,11 @@ function openModal(id, m) {
   if (MET.fol) keys.push('fol');
   if (MET.pv) keys.push('pv');
   if (HAS_K()) keys.push('kl', 'kq', 'kw', 'cpkw');
+  let crmNote = null;
+  if (HAS_K() && !m.kl && LAST?.adset?.[ad.as]?.kl) {
+    const am = LAST.adset[ad.as];
+    crmNote = h('div', { class: 'note', style: 'margin:10px 0 0' }, `CRM по аудитории «${as?.n || ''}»: ${fmt.int(am.kl)} лидов, ${fmt.int(am.kq)} квал., ${fmt.int(am.kw)} продаж. Сделки привязаны до аудитории — до объявления привяжутся по Lead ID / «Статистике» Kommo.`);
+  }
   const tiles = h('div', { class: 'tiles' }, keys.map((k) => h('div', { class: 'tile' }, h('span', { text: MET[k].l }), h('b', { class: 'num', text: MET[k].f()(val(m, k)) }))));
   const accNum = String(D.account.id).replace('act_', '');
   const body = h('div', { class: 'modal-body' },
@@ -1104,7 +1121,7 @@ function openModal(id, m) {
     h('div', { class: 'eyebrow', text: `${STATUS[ad.s]?.[0] || ad.s} · ${fmt.date(S.from)} — ${fmt.date(S.to)}` }),
     h('h3', { text: ad.n }),
     h('div', { class: 'ctx' }, 'Кампания: ', h('b', { text: c?.n || '—' }), h('br'), 'Аудитория: ', h('b', { text: as?.n || '—' }), ad.pa ? h('div', {}, 'Аудитория креатива: ', h('b', { text: ad.pa })) : null, as?.tg?.length ? h('div', { class: 'note', text: audShort(as.tg) }) : null),
-    tiles,
+    tiles, crmNote,
     ad.ti || ad.bo ? h('div', { class: 'copy' }, ad.ti ? h('strong', { text: ad.ti }) : null, ad.bo || '') : null,
     h('div', { style: 'margin-top:18px;display:flex;gap:8px;flex-wrap:wrap' }, !ad.vs && ad.ig ? h('a', { class: 'btn sm', target: '_blank', rel: 'noopener', href: ad.ig, text: 'Смотреть в Instagram ↗' }) : null,
       !ad.vs && !ad.ig && (ad.vp || ad.fb) ? h('a', { class: 'btn sm', target: '_blank', rel: 'noopener', href: ad.vp || ad.fb, text: 'Смотреть в Facebook ↗' }) : null, h('a', { class: 'btn sm', target: '_blank', rel: 'noopener', href: `https://adsmanager.facebook.com/adsmanager/manage/ads?act=${encodeURIComponent(accNum)}&selected_ad_ids=${encodeURIComponent(id)}`, text: 'Открыть в Ads Manager ↗' })));
@@ -1190,8 +1207,7 @@ function initDash() {
   const goalOpts = [...goalsUsed].map((g) => [g, goalLabel(g)])
     .concat(['SITE'].filter((g) => D.goals[g] && !goalsUsed.has(g)).map((g) => [g, `${goalLabel(g)} · пока нет кампаний`]));
   fillSelect($('#fGoal'), [['all', 'Все цели'], ...goalOpts], S.goal);
-  D.__hasSite = goalsUsed.has('SITE');
-  if (!D.__hasSite) { delete MET.sl; delete MET.cpsl; }
+  D.__hasSite = true; // пункт показываем всегда, даже пока Site-кампаний нет
   REV_BY_CONTACT = new Map();
   if (HAS_K()) for (const l of D.kommo.leads) if (l[4] === 2 && l[6] && !EXCLUDED_CH.has(l[7])) REV_BY_CONTACT.set(l[6], (REV_BY_CONTACT.get(l[6]) || 0) + (l[5] || 0));
   $('#fSvc').onchange = (e) => { S.svc = e.target.value; update(); };
