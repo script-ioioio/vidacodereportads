@@ -57,19 +57,25 @@ const QFROM = lc(K.qualifiedFromStage || 'квал');
 const SFROM = lc(K.saleFromStage || 'пришел в клинику');
 const qualified = new Set((K.qualifiedStatusIds || []).map(Number));
 const saleStages = new Set();
-console.log('📋 Воронки и этапы Kommo (id → название), ✓ = квал. лид, 💰 = продажа):');
+// Этапы-отказы (где бы они ни стояли в воронке): «Appointment canceled – lost», «Отказ», «No show»…
+const LOST_RE = new RegExp(K.lostStagePattern || '(lost|cancel|отказ|отмен|no[ -]?show|не приш|закрыт|closed|declin|perdid|cancelad)', 'i');
+const lostStages = new Set([143]);
+const stageList = []; // [id, название, воронка, порядок]
+console.log('📋 Воронки и этапы Kommo (id → название): ✓ = квал. лид, 💰 = продажа, ✗ = отказ');
 for (const p of pipes?._embedded?.pipelines || []) {
   const st = [...(p._embedded?.statuses || [])].sort((a, b) => a.sort - b.sort);
   const from = st.find((x) => lc(x.name).includes(QFROM));
   const sfrom = st.find((x) => lc(x.name).includes(SFROM));
   for (const x of st) {
     statusNames[x.id] = x.name;
-    if (from && x.sort >= from.sort && x.id !== 143) qualified.add(x.id);
-    if (sfrom && x.sort >= sfrom.sort && x.id !== 143) saleStages.add(x.id);
+    stageList.push([x.id, x.name, p.id, x.sort, p.name]);
+    if (x.id === 143 || (x.id !== 142 && LOST_RE.test(x.name))) { lostStages.add(x.id); continue; }
+    if (from && x.sort >= from.sort) qualified.add(x.id);
+    if (sfrom && x.sort >= sfrom.sort) saleStages.add(x.id);
   }
   qualified.add(142);
   console.log(`  Воронка ${p.id}: ${p.name} — квал. с «${from?.name || 'не найден'}», продажа с «${sfrom?.name || 'не найден'}»`);
-  for (const x of st) console.log(`     ${saleStages.has(x.id) ? '💰' : qualified.has(x.id) ? '✓ ' : '  '} ${x.id}: ${x.name}`);
+  for (const x of st) console.log(`     ${saleStages.has(x.id) ? '💰' : qualified.has(x.id) ? '✓ ' : lostStages.has(x.id) ? '✗ ' : '  '} ${x.id}: ${x.name}`);
 }
 
 // ---------- 2. Все сделки за период
@@ -126,6 +132,7 @@ try {
 }
 
 const msgsBy = new Map(); // lead_id → [первые входящие тексты]
+const outBy = new Map();  // lead_id → [первые исходящие: приветствие из рекламы]
 if (C.readMessages !== false && talksBy.size) {
   const minTs = Math.floor(Date.now() / 1000) - (C.messagesDays || 120) * 86400;
   let read = 0, denied = false;
@@ -135,11 +142,11 @@ if (C.readMessages !== false && talksBy.size) {
     if (!first?.id || first.created_at < minTs) continue;
     try {
       const b = await get(`/talks/${first.id}/messages`, { limit: String(C.messagesPerTalk || 20) });
-      const msgs = (b?._embedded?.messages || [])
-        .filter((m) => m.author?.type === 'external' || m.type === 'incoming')
-        .sort((a, b2) => (a.created_at || 0) - (b2.created_at || 0))
-        .slice(0, 3).map((m) => m.text).filter(Boolean);
+      const all = (b?._embedded?.messages || []).sort((a, b2) => (a.created_at || 0) - (b2.created_at || 0));
+      const msgs = all.filter((m) => m.author?.type === 'external' || m.type === 'incoming').slice(0, 3).map((m) => m.text).filter(Boolean);
+      const outs = all.filter((m) => !(m.author?.type === 'external' || m.type === 'incoming')).slice(0, 2).map((m) => m.text).filter(Boolean);
       if (msgs.length) msgsBy.set(lid, msgs);
+      if (outs.length) outBy.set(lid, outs);
       read++;
     } catch (e) {
       if (e.status === 403 || e.status === 402) {
@@ -251,7 +258,8 @@ for (const l of rawLeads) {
     statusName: statusNames[l.status_id] || '',
     // Квал: сейчас на квал-этапе или правее. Если вернули назад (в «Обработку» и т. п.) — не квал.
     // Если после квала ушёл в «Отказ» — остаётся квалом.
-    everQual: qualified.has(l.status_id) || (l.status_id === 143 && [...(passed.get(l.id) || [])].some((x) => qualified.has(x))),
+    everQual: qualified.has(l.status_id) || (lostStages.has(l.status_id) && [...(passed.get(l.id) || [])].some((x) => qualified.has(x))),
+    lost: lostStages.has(l.status_id),
     everSale: saleStages.size ? [l.status_id, ...(passed.get(l.id) || [])].some((x) => saleStages.has(x)) : null,
     pipeline: l.pipeline_id,
     price: Number(l.price || 0),
@@ -264,6 +272,7 @@ for (const l of rawLeads) {
     name: l.name || '',
     fields,
     texts: [...notes, ...msgs], // только для поиска кампании на этапе сборки, в дашборд не уходит
+    chat: [...msgs, ...(outBy.get(l.id) || [])], // первые сообщения чата — сверка с шаблонами креативов
   });
 }
 
@@ -349,5 +358,5 @@ console.log('🔖 Теги:'); [...tagCount].sort((a, b) => b[1] - a[1]).slice(0
 console.log('📥 Источники Kommo:'); [...srcCount].sort((a, b) => b[1] - a[1]).slice(0, 30).forEach(([t, n]) => console.log(`  ${t}: ${n}`));
 console.log('🏷️ Поля сделок:'); [...fieldNames].sort().forEach((f) => console.log(`  ${f}`));
 
-await writeJson('kommo.json', { enabled: true, domain: DOMAIN, statusNames, qualified: [...qualified], saleStages: [...saleStages], leads });
+await writeJson('kommo.json', { enabled: true, domain: DOMAIN, statusNames, qualified: [...qualified], saleStages: [...saleStages], lostStages: [...lostStages], stages: stageList, leads });
 console.log(`✅ Kommo: ${leads.length} сделок разобрано`);

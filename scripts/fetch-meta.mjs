@@ -239,6 +239,27 @@ const videoThumb = (v) => {
 };
 console.log(`  видео: ${Object.keys(vidRaw).length} из ${videoIds.length}${Object.keys(vidRaw).length ? '' : ' (обложки берутся из креативов)'}`);
 
+// Шаблоны переписки из креатива: приветствие, быстрые ответы (ice breakers), готовое сообщение клиента (autofill/prefill)
+function templatesOf(c) {
+  const out = new Set();
+  const walk = (x, key = '') => {
+    if (x == null) return;
+    if (typeof x === 'string') {
+      if (/^[\[{]/.test(x.trim())) { try { return walk(JSON.parse(x), key); } catch { /* не JSON */ } }
+      if (/(text|title|content|message|body|prefill|autofill|greeting|response)/i.test(key) && x.trim().length >= 6 && !/^https?:/.test(x)) out.add(x.trim().slice(0, 300));
+      return;
+    }
+    if (Array.isArray(x)) return x.forEach((v) => walk(v, key));
+    if (typeof x === 'object') for (const [k, v] of Object.entries(x)) walk(v, k);
+  };
+  const s = c.object_story_spec || {};
+  walk(s.link_data?.page_welcome_message, 'message'); walk(s.video_data?.page_welcome_message, 'message');
+  walk(s.photo_data?.page_welcome_message, 'message'); walk(s.page_welcome_message, 'message');
+  walk(c.page_welcome_message, 'message');
+  walk(c.asset_feed_spec?.additional_data, 'message'); walk(c.asset_feed_spec?.message_extensions, 'message');
+  return [...out];
+}
+
 const textOf = (c) => {
   const s = c.object_story_spec || {};
   return {
@@ -316,6 +337,7 @@ for (const id of adIds) {
     bo: tx.body ? tx.body.slice(0, 600) : null,
     cta: c.call_to_action_type || null,
     pa: personaTxt(personas[id]),
+    tpl: templatesOf(c),
   };
 }
 const adsets = Object.fromEntries(adsetIds.map((id) => {
@@ -375,6 +397,9 @@ if (leadAdIds.length) {
     ? `📝 Заявок в лид-формах Meta: ${leadforms.leads.length} (по ${leadAdIds.length} объявлениям)`
     : `📝 Лид-формы Meta не читаются: ${String(leadforms.error).slice(0, 140)}\n   → нужен токен с leads_retrieval и доступом к Странице (README, шаг 2б). Сверка будет неполной.`);
 }
+
+const withTpl = Object.values(ads).filter((a) => a.tpl?.length);
+console.log(`💬 Шаблоны переписки найдены в ${withTpl.length} объявлениях${withTpl[0] ? `, пример: «${withTpl[0].tpl[0].slice(0, 60)}»` : ''}`);
 
 console.log('🔎 Типы действий в кабинете (для настройки config.json → meta):');
 console.log('   ' + [...seenActions].sort().join('\n   '));

@@ -58,13 +58,15 @@ const QUAL = new Set([...(kommo.qualified || []), ...(kc.qualifiedStatusIds || [
 // Продажа: по умолчанию — заполнен «Бюджет» и сделка не в отказе (kommo.saleRule = "budget"); иначе — статус «Успешно»
 // Продажа (saleRule "stage"): сделка есть или была на этапе «Пришёл в клинику» или правее — по истории этапов.
 // Квал: есть или был на этапе «Квалифицированный лид» или правее. Отказ после квала/продажи всё равно засчитывается.
+const LOST = new Set([...(kommo.lostStages || []), ...(kc.lostStatusIds || [])].map(Number));
 const stageOf = (l) => {
-  const sale = kc.saleRule === 'budget' ? l.price > 0 && !kc.lostStatusIds.includes(l.status)
+  const isLost = l.lost ?? LOST.has(l.status);
+  const sale = kc.saleRule === 'budget' ? l.price > 0 && !isLost
     : kc.saleRule === 'won' ? kc.wonStatusIds.includes(l.status)
     : l.everSale ?? kc.wonStatusIds.includes(l.status);
   if (sale) return 2;
-  if (l.everQual ?? QUAL.has(l.status)) return 1;
-  if (kc.lostStatusIds.includes(l.status)) return 3;
+  if (l.everQual ?? (QUAL.has(l.status) && !isLost)) return 1;
+  if (isLost) return 3;
   return 0;
 };
 // Кампания по услуге из названия сделки: кампании этой услуги, которые крутились в день заявки
@@ -102,6 +104,31 @@ const leads = [];
 // Длинные названия (≥ 8 символов) и ID ищем и как подстроку в текстах примечаний и переписок
 const longKeys = [...index.keys()].filter((k) => k.length >= 8).sort((a, b) => b.length - a.length);
 const svcCamp = (svc) => Object.entries(meta.campaigns).find(([, c]) => norm(c.svc) === norm(svc))?.[0] || null;
+// --- Шаблоны переписки из креативов → объявления
+const tnorm = (x) => String(x || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+const tplIndex = []; // [нормализованный текст, ad_id]
+for (const [id, a] of Object.entries(meta.ads)) for (const t of a.tpl || []) { const n = tnorm(t); if (n.length >= 6) tplIndex.push([n, id, t]); }
+function adByTemplate(chat, d) {
+  if (!chat?.length || !tplIndex.length) return null;
+  const msgs = chat.map(tnorm).filter((x) => x.length >= 4);
+  const hits = tplIndex.filter(([n]) => msgs.some((m) => m.includes(n) || (m.length >= 10 && n.includes(m))));
+  if (!hits.length) return null;
+  // только объявления, которые крутились в день заявки (или за 2 дня до)
+  const days = [d, addDays(d, -1), addDays(d, -2)];
+  const activeAds = hits.filter(([, id]) => rowsAdDay.has(`${id}|${days[0]}`) || rowsAdDay.has(`${id}|${days[1]}`) || rowsAdDay.has(`${id}|${days[2]}`));
+  const pool = activeAds.length ? activeAds : hits;
+  const text = pool.sort((a, b) => b[0].length - a[0].length)[0][2];
+  const ads = [...new Set(pool.map(([, id]) => id))];
+  if (ads.length === 1) return { hit: { ad: ads[0] }, text, level: 'объявление' };
+  // один шаблон в нескольких объявлениях → поднимаемся до общего уровня
+  const adsets = [...new Set(ads.map((id) => meta.ads[id].as))];
+  if (adsets.length === 1) return { hit: { adset: adsets[0] }, text, level: `аудитория (шаблон в ${ads.length} объявлениях)` };
+  const camps = [...new Set(ads.map((id) => meta.ads[id].c))];
+  if (camps.length === 1) return { hit: { campaign: camps[0] }, text, level: `кампания (шаблон в ${adsets.length} аудиториях)` };
+  return { hit: null, text, level: `шаблон в ${camps.length} кампаниях — кампанию не определить`, ambiguous: true };
+}
+const rowsAdDay = new Set(meta.rows.filter((r) => r[2] > 0).map((r) => `${r[1]}|${r[0]}`));
+
 // --- Сверка с лид-формами Meta
 const LF = meta.leadforms || { access: null, leads: [] };
 const lfById = new Map(LF.leads.map((x) => [String(x.id), x]));
@@ -132,10 +159,22 @@ if (kommo.enabled) {
         chOverride = 17; vwhy = '⚠️ в лид-формах Meta нет заявки с таким Lead ID или телефоном';
       } else if (l.leadCheck === 'ok') { verify = 1; vwhy = '✅ Lead ID подтверждён Meta'; }
     }
+    // 0б) Шаблон переписки из креатива Meta совпал с первым сообщением в чате
+    if (!hit && !chOverride && ![12, 13, 14].includes(l.ch)) {
+      const t = adByTemplate(l.chat, l.d);
+      if (t) {
+        hit = t.hit; how = `шаблон переписки «${t.text.slice(0, 40)}» → ${t.level}`;
+        verify = 1; vwhy = '✅ текст шаблона из креатива Meta';
+        if ((l.ch || 0) > 4 && ![11].includes(l.ch)) chOverride = l.origin === 'wa' ? 2 : l.origin === 'ig' ? 3 : 4;
+        else if (l.ch <= 4 && l.ch !== 1) chOverride = l.ch;
+      }
+    }
     // 1) Lead ID → точное объявление из Meta Lead Ads API
-    if (l.metaAd && meta.ads[l.metaAd]) { hit = { ad: l.metaAd }; how = 'Lead ID (Meta)'; }
-    else if (l.metaAdset && meta.adsets[l.metaAdset]) { hit = { adset: l.metaAdset }; how = 'Lead ID (Meta)'; }
-    else if (l.metaCampaign && meta.campaigns[l.metaCampaign]) { hit = { campaign: l.metaCampaign }; how = 'Lead ID (Meta)'; }
+    if (!hit) {
+      if (l.metaAd && meta.ads[l.metaAd]) { hit = { ad: l.metaAd }; how = 'Lead ID (Meta)'; }
+      else if (l.metaAdset && meta.adsets[l.metaAdset]) { hit = { adset: l.metaAdset }; how = 'Lead ID (Meta)'; }
+      else if (l.metaCampaign && meta.campaigns[l.metaCampaign]) { hit = { campaign: l.metaCampaign }; how = 'Lead ID (Meta)'; }
+    }
     if (!hit) for (const f of kc.attributionFields) {
       const v = l.fields[norm(f)];
       if (v && index.has(norm(v))) { hit = index.get(norm(v)); how = `поле «${f}»`; break; }
@@ -177,9 +216,10 @@ if (kommo.enabled) {
     let campaign = hit?.campaign || (adset ? meta.adsets[adset]?.c : null) || (ad ? meta.ads[ad].c : null);
     if (ch <= 4) { metaLeads++; if (hit) attributed++; if (verify) verified++; }
     if (ch === 17) unverified++;
-    const why = [vwhy, whyMeta || l.why, hit && how ? `кампания по: ${how}` : null].filter(Boolean).join(' · ');
-    // [дата, ad_id, adset_id, campaign_id, этап(0 новый,1 квал,2 продажа,3 отказ), сумма, id контакта, канал, id сделки, причина, этап в Kommo, сверено с Meta (1/0)]
-    leads.push([l.d, ad, adset, campaign, stageOf(l), l.price, l.contact || null, ch, l.id, why, l.statusName || '', verify]);
+    const baseWhy = whyMeta || l.why || '';
+    const why = [vwhy, verify && /признаков рекламы нет/.test(baseWhy) ? baseWhy.replace(/, признаков рекламы нет/, '') : baseWhy, hit && how ? `кампания по: ${how}` : null].filter(Boolean).join(' · ');
+    // [дата, ad_id, adset_id, campaign_id, этап(0 новый,1 квал,2 продажа,3 отказ), сумма, id контакта, канал, id сделки, причина, этап в Kommo, сверено с Meta (1/0), id этапа]
+    leads.push([l.d, ad, adset, campaign, stageOf(l), l.price, l.contact || null, ch, l.id, why, l.statusName || '', verify, l.status]);
   }
   console.log(`🔗 Kommo: сделок с рекламы Meta ${metaLeads} (подтверждено Meta: ${verified}), привязано к кампании ${attributed}; не подтверждено: ${unverified}; всего ${leads.length}`);
   const missing = LF.leads.filter((x) => !x.organic && !matchedLf.has(x.id)).length;
@@ -199,7 +239,9 @@ const data = {
   demo: meta.demo || {},
   follows: !!meta.follows,
   visits: !!meta.visits,
-  kommo: { enabled: !!kommo.enabled, domain: kommo.domain || null, leads },
+  kommo: { enabled: !!kommo.enabled, domain: kommo.domain || null, leads,
+    // этапы воронки: [id, название, воронка, порядок, тип: q — квал, s — продажа, l — отказ]
+    stages: (kommo.stages || []).map(([id, n, pid, sort, pn]) => [id, n, pid, sort, (kommo.saleStages || []).includes(id) ? 's' : (kommo.lostStages || []).includes(id) ? 'l' : QUAL.has(id) ? 'q' : '', pn]) },
   // сверка: [дата, ad, adset, campaign, id сделки в CRM или null, Lead ID] — без личных данных
   recon: { access: LF.access, error: LF.error ? String(LF.error).slice(0, 200) : null,
     forms: LF.leads.filter((x) => !x.organic && x.d >= meta.range.since).map((x) => [x.d, x.ad, x.adset, x.campaign || meta.ads[x.ad]?.c || null, matchedLf.get(x.id) || null, x.id]) },

@@ -138,6 +138,14 @@ section.block { margin-bottom: 56px; }
 .bd-table tbody tr { cursor: pointer; }
 .bd-table tbody tr:hover td { background: var(--surface-2); }
 .bd-table.deals td { white-space: normal; vertical-align: top; }
+.bd-table.pipe td.dimc { max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bd-table.pipe th { white-space: normal; min-width: 84px; vertical-align: bottom; }
+.bd-table.pipe td.cell { cursor: pointer; }
+.bd-table.pipe td.cell:hover { background: var(--surface-3); }
+.bd-table.pipe td.cell.on { box-shadow: inset 0 0 0 2px var(--sage); }
+.bd-table.pipe td.z { color: var(--text-3); }
+.bd-table.pipe th.q { color: var(--sage); } .bd-table.pipe th.s { color: var(--good); } .bd-table.pipe th.l { color: var(--bad); }
+.heat { display: inline-block; min-width: 26px; padding: 2px 8px; border-radius: 8px; font-weight: 600; }
 .bd-table.deals td.why { color: var(--text-2); font-size: 12px; max-width: 360px; text-align: left; }
 .bd-table.deals td.l { text-align: left; }
 .bd-table.deals td.nw { white-space: nowrap; }
@@ -432,6 +440,29 @@ html { background: var(--bg); }
         </div>
         <div class="card-bd"><div class="tbl-scroll" style="max-height:560px;overflow:auto"><table class="bd-table deals" id="dealTbl"><thead></thead><tbody></tbody></table></div>
           <div class="more"><button class="btn sm hidden" id="dealMore" type="button">Показать ещё</button></div></div>
+      </div>
+    </section>
+
+    <!-- 06 ВОРОНКА CRM -->
+    <section class="block" id="pipeBlock">
+      <div class="eyebrow">06 / Воронка CRM</div>
+      <h2 class="sec">На каком этапе лиды с рекламы</h2>
+      <p class="lead-txt">Сделки с рекламы Meta (100%) по текущему этапу воронки Kommo. Нажмите на число — откроется список сделок.</p>
+      <div class="card">
+        <div class="card-hd">
+          <h3>Разбивка по</h3>
+          <select class="sel" id="pipeDim" aria-label="Разбивка"></select>
+          <select class="sel" id="pipeSel" aria-label="Воронка"></select>
+          <div class="sp"></div>
+          <span class="note" style="margin:0" id="pipeNote"></span>
+        </div>
+        <div class="card-bd">
+          <div class="tbl-scroll"><table class="bd-table pipe" id="pipeTbl"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
+          <div id="pipeList" class="hidden" style="margin-top:16px">
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px"><b id="pipeListTitle"></b><div class="sp" style="flex:1"></div><button class="btn sm" id="pipeClose" type="button">Скрыть ✕</button></div>
+            <div class="tbl-scroll" style="max-height:380px;overflow:auto"><table class="bd-table deals" id="pipeDeals"><thead></thead><tbody></tbody></table></div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -1103,6 +1134,91 @@ function initSources() {
   $('#dealMore').onclick = () => { SRC.limit += 50; renderSources(); };
 }
 
+/* =============== 06 воронка CRM =============== */
+const PIPE = { dim: 'camp', pipe: null, cell: null };
+const PIPE_DIMS = { camp: 'Кампании', adset: 'Аудитории', ad: 'Объявления', svc: 'Услуге', goal: 'Цели' };
+function pipeKey(l) {
+  const c = leadCamp(l); if (!c) return null;
+  if (PIPE.dim === 'camp') return c;
+  if (PIPE.dim === 'adset') return l[2] || '__c' + c;
+  if (PIPE.dim === 'ad') return l[1] || (l[2] ? '__a' + l[2] : '__c' + c);
+  if (PIPE.dim === 'svc') return D.campaigns[c]?.svc || '—';
+  if (PIPE.dim === 'goal') return goalLabel(D.campaigns[c]?.goal);
+}
+function pipeLabel(k) {
+  if (PIPE.dim === 'camp') return D.campaigns[k]?.n || k;
+  if (PIPE.dim === 'adset') return k.startsWith('__c') ? `${D.campaigns[k.slice(3)]?.n || ''} · аудитория не определена` : (D.adsets[k]?.n || k);
+  if (PIPE.dim === 'ad') return k.startsWith('__a') ? `${D.adsets[k.slice(3)]?.n || ''} · объявление не определено` : k.startsWith('__c') ? `${D.campaigns[k.slice(3)]?.n || ''} · объявление не определено` : (D.ads[k]?.n || k);
+  return k;
+}
+function renderPipe() {
+  const block = $('#pipeBlock');
+  if (!HAS_K() || !D.kommo.stages?.length) { block.classList.toggle('hidden', !HAS_K()); if (HAS_K()) $('#pipeNote').textContent = 'Этапы воронки появятся после следующей выгрузки'; return; }
+  block.classList.remove('hidden');
+  const leads = D.kommo.leads.filter((l) => l[0] >= S.from && l[0] <= S.to && isMetaLead(l) && (leadCamp(l) ? passCamp(leadCamp(l)) : !filtersOn()));
+  // воронки, где есть сделки с рекламы
+  const pipes = [...new Map(D.kommo.stages.map((x) => [x[2], x[5] || `Воронка ${x[2]}`])).entries()];
+  const used = new Set(leads.map((l) => D.kommo.stages.find((x) => x[0] === l[12])?.[2]).filter(Boolean));
+  if (!PIPE.pipe || !pipes.some(([id]) => id === PIPE.pipe)) PIPE.pipe = (pipes.find(([id]) => used.has(id)) || pipes[0])[0];
+  fillSelect($('#pipeSel'), pipes.map(([id, n]) => [String(id), `${n}${used.has(id) ? '' : ' · нет сделок'}`]), String(PIPE.pipe));
+  $('#pipeSel').classList.toggle('hidden', pipes.length < 2);
+  const stages = D.kommo.stages.filter((x) => x[2] === PIPE.pipe).sort((a, b) => a[3] - b[3]);
+  const ids = new Set(stages.map((x) => x[0]));
+  const rowsMap = new Map();
+  let noStage = 0;
+  for (const l of leads) {
+    if (!ids.has(l[12])) { if (l[12] == null) noStage++; continue; }
+    const k = pipeKey(l) ?? '__none';
+    if (!rowsMap.has(k)) rowsMap.set(k, new Map());
+    const m = rowsMap.get(k); m.set(l[12], [...(m.get(l[12]) || []), l]);
+  }
+  const t = $('#pipeTbl'); t.tHead.textContent = ''; t.tBodies[0].textContent = ''; t.tFoot.textContent = '';
+  t.tHead.append(h('tr', {}, h('th', { class: 'dimc', text: PIPE_DIMS[PIPE.dim].replace(/и$/, 'я').replace('Кампании', 'Кампания').replace('Аудитории', 'Аудитория').replace('Объявления', 'Объявление') }),
+    stages.map((x) => h('th', { class: x[4], title: x[4] === 'q' ? 'квал' : x[4] === 's' ? 'продажа' : x[4] === 'l' ? 'отказ' : '', text: x[1] })), h('th', { text: 'Всего' }), h('th', { text: 'Квал. %' }), h('th', { text: 'Продажи %' })));
+  const max = Math.max(1, ...[...rowsMap.values()].flatMap((m) => [...m.values()].map((a) => a.length)));
+  const totals = new Map(); let grand = 0, gq = 0, gs = 0;
+  const rows = [...rowsMap.entries()].map(([k, m]) => ({ k, m, n: [...m.values()].reduce((a, x) => a + x.length, 0) })).sort((a, b) => b.n - a.n);
+  for (const { k, m, n } of rows) {
+    const ls = [...m.values()].flat(); const q = ls.filter((l) => l[4] === 1 || l[4] === 2).length, sl = ls.filter((l) => l[4] === 2).length;
+    grand += n; gq += q; gs += sl;
+    t.tBodies[0].append(h('tr', {}, h('td', { class: 'dimc', title: pipeLabel(k) }, h('b', { text: k === '__none' ? 'Без кампании' : pipeLabel(k) })),
+      stages.map((x) => {
+        const arr = m.get(x[0]) || []; totals.set(x[0], (totals.get(x[0]) || 0) + arr.length);
+        if (!arr.length) return h('td', { class: 'num z', text: '·' });
+        const a = 0.12 + 0.5 * (arr.length / max);
+        const col = x[4] === 'l' ? 'var(--bad)' : x[4] === 's' ? 'var(--good)' : 'var(--s1)';
+        const sp = h('span', { class: 'heat num', text: arr.length }); sp.style.background = `color-mix(in srgb, ${col} ${Math.round(a * 100)}%, transparent)`;
+        const td = h('td', { class: 'num cell' + (PIPE.cell === `${k}|${x[0]}` ? ' on' : ''), title: `${pipeLabel(k)} → ${x[1]}` }, sp);
+        td.addEventListener('click', () => { PIPE.cell = PIPE.cell === `${k}|${x[0]}` ? null : `${k}|${x[0]}`; renderPipe(); showPipeList(k === '__none' ? 'Без кампании' : pipeLabel(k), x[1], arr); });
+        return td;
+      }),
+      h('td', { class: 'num', text: fmt.int(n) }), h('td', { class: 'num', text: fmt.pct(div(q, n)) }), h('td', { class: 'num', text: fmt.pct(div(sl, n)) })));
+  }
+  if (!rows.length) t.tBodies[0].append(h('tr', {}, h('td', { colspan: stages.length + 4, style: 'text-align:left;color:var(--text-3)', text: 'Нет сделок с рекламы за период' })));
+  t.tFoot.append(h('tr', {}, h('td', { class: 'dimc', text: 'Итого' }), stages.map((x) => h('td', { class: 'num', text: fmt.int(totals.get(x[0]) || 0) })),
+    h('td', { class: 'num', text: fmt.int(grand) }), h('td', { class: 'num', text: fmt.pct(div(gq, grand)) }), h('td', { class: 'num', text: fmt.pct(div(gs, grand)) })));
+  $('#pipeNote').textContent = 'Цвет колонки: зелёный — квал, тёмно-зелёный — продажа, красный — отказ' + (noStage ? ` · ${noStage} сделок без этапа (обновите выгрузку)` : '');
+  if (!PIPE.cell) $('#pipeList').classList.add('hidden');
+}
+function showPipeList(row, stage, arr) {
+  if (!PIPE.cell) { $('#pipeList').classList.add('hidden'); return; }
+  $('#pipeList').classList.remove('hidden');
+  $('#pipeListTitle').textContent = `${row} → ${stage}: ${arr.length} ${plural(arr.length, 'сделка', 'сделки', 'сделок')}`;
+  const dt = $('#pipeDeals'); dt.tHead.textContent = ''; dt.tBodies[0].textContent = '';
+  dt.tHead.append(h('tr', {}, ['Дата', 'Сделка', 'Проверка', 'Аудитория / объявление', 'Почему с рекламы', 'Бюджет'].map((x, i) => h('th', { style: i < 5 ? 'text-align:left' : null, text: x }))));
+  for (const l of [...arr].sort((a, b) => (a[0] < b[0] ? 1 : -1))) {
+    const link = D.kommo.domain ? h('a', { href: `https://${D.kommo.domain}/leads/detail/${l[8]}`, target: '_blank', rel: 'noopener', text: `#${l[8]} ↗` }) : `#${l[8]}`;
+    dt.tBodies[0].append(h('tr', {}, h('td', { class: 'l nw', text: fmt.date(l[0]) }), h('td', { class: 'l nw' }, link),
+      h('td', { class: 'l nw', text: l[11] === 1 ? '✅ Meta' : '· не сверено' }),
+      h('td', { class: 'l', text: [D.adsets[l[2]]?.n, D.ads[l[1]]?.n].filter(Boolean).join(' · ') || '—' }),
+      h('td', { class: 'why', text: l[9] || '—' }), h('td', { class: 'num', text: l[5] ? fmt.money0(l[5]) : '—' })));
+  }
+  $('#pipeList').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+$('#pipeClose').addEventListener('click', () => { PIPE.cell = null; renderPipe(); });
+$('#pipeDim').addEventListener('change', (e) => { PIPE.dim = e.target.value; PIPE.cell = null; renderPipe(); });
+$('#pipeSel').addEventListener('change', (e) => { PIPE.pipe = Number(e.target.value); PIPE.cell = null; renderPipe(); });
+
 /* =============== 05 сверка =============== */
 function renderRecon() {
   const t = $('#reconTbl'); t.tHead.textContent = ''; t.tBodies[0].textContent = ''; t.tFoot.textContent = '';
@@ -1244,7 +1360,7 @@ function update() {
       (prev ? ` · сравнение с ${fmt.date(pf)} — ${fmt.date(pt)}` : '') +
       (filtersOn() ? ` · фильтр: ${[S.svc !== 'all' ? S.svc : null, S.goal !== 'all' ? goalLabel(S.goal) : null].filter(Boolean).join(', ')}` : '');
     $('#resetBtn').classList.toggle('hidden', !filtersOn());
-    renderKpis(r.tot, prev); renderDim(r); renderCharts(r); renderTree(r); renderSources(); renderRecon();
+    renderKpis(r.tot, prev); renderDim(r); renderCharts(r); renderTree(r); renderSources(); renderPipe(); renderRecon();
     $('#dash').classList.remove('loading');
   });
 }
@@ -1291,6 +1407,7 @@ function initDash() {
   $('#note').textContent = 'Переписки — «Начатые переписки» Meta (окно 7 дней). Результат кампании выбирается по цели из названия: MESSAGE → переписки, LEADS → лиды, TRAFFIC → клики по ссылке. ' +
     (HAS_K() ? 'Лиды и продажи CRM — по дате создания сделки в Kommo.' : 'Kommo не подключён — метрики CRM скрыты.');
   initSources();
+  fillSelect($('#pipeDim'), Object.entries(PIPE_DIMS), PIPE.dim);
   const [f, t] = presetRange(30); setRange(f, t, 30);
 }
 function initToggle() { [...$('#stToggle').children].forEach((b, i) => b.classList.toggle('on', (i === 0 ? 'all' : 'active') === S.st)); }

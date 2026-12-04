@@ -97,7 +97,8 @@ window.demoData = function () {
   return {
     v: 1, generatedAt: new Date().toISOString(),
     account: { id: 'act_000000', name: 'VidaCode · демо', currency: 'USD', timezone: 'Europe/Madrid' },
-    range: { since, until }, follows: false, visits: true, goals, campaigns, adsets, ads, rows, demo, kommo: { enabled: true, domain: 'vidacode.kommo.com', leads },
+    range: { since, until }, follows: false, visits: true, goals, campaigns, adsets, ads, rows, demo, kommo: { enabled: true, domain: 'vidacode.kommo.com', leads: leads.map((l) => { const id = l[4] === 2 ? 40 : l[4] === 1 ? (rnd() < 0.5 ? 20 : 30) : l[4] === 3 ? (rnd() < 0.7 ? 143 : 60) : (rnd() < 0.5 ? 10 : 15); const nm = { 10: 'Новые заявки', 15: 'Обработка заявки', 20: 'Квалифицированный лид', 30: 'Записан в клинику', 40: 'Пришел в клинику', 60: 'Appointment canceled – lost', 143: 'Отказ' }[id]; l[10] = nm; l[11] = l[11] ?? (rnd() < 0.6 ? 1 : 0); l[12] = id; return l; }),
+      stages: [[5, 'Неразобранное', 1, 10, '', 'Воронка'], [10, 'Новые заявки', 1, 20, '', 'Воронка'], [15, 'Обработка заявки', 1, 30, '', 'Воронка'], [20, 'Квалифицированный лид', 1, 40, 'q', 'Воронка'], [30, 'Записан в клинику', 1, 50, 'q', 'Воронка'], [40, 'Пришел в клинику', 1, 60, 's', 'Воронка'], [60, 'Appointment canceled – lost', 1, 70, 'l', 'Воронка'], [143, 'Отказ', 1, 11000, 'l', 'Воронка']] },
     recon: { access: true, forms: rows.filter((r) => r[8] > 0).flatMap((r) => Array.from({ length: r[8] }, (_, i) => [r[0], r[1], ads[r[1]].as, ads[r[1]].c, rnd() < 0.9 ? 1 : null, String(2600000000000000 + Math.floor(rnd() * 1e12))])) },
   };
 };
