@@ -224,7 +224,10 @@ const campsRaw = await fromEdge('campaigns', 'name,effective_status,objective,da
 // Шаблон переписки (готовое сообщение клиента) Meta может хранить вне object_story_spec.
 // Пробуем доп. поля креатива по одному: какие API примет — дочитываем для креативов объявлений с переписками.
 {
-  const convAds = new Set(rows.filter((r) => r[6] > 0).map((r) => r[1]));
+  // объявления, ведущие в переписку: Meta засчитала переписку ИЛИ ад-сет ведёт в Messenger / WhatsApp / Instagram Direct
+  const MSG_DT = /(MESSENGER|WHATSAPP|INSTAGRAM_DIRECT|MESSAGING)/;
+  const convAds = new Set([...rows.filter((r) => r[6] > 0).map((r) => r[1]),
+    ...adIds.filter((id) => MSG_DT.test(adsetsRaw[idMap[id]?.adset]?.destination_type || ''))]);
   const convCr = [...new Set([...convAds].map((id) => adsRaw[id]?.creative?.id).filter(Boolean))];
   const EXTRA_CR = ['page_welcome_message', 'messenger_sponsored_message', 'platform_customizations', 'degrees_of_freedom_spec', 'contextual_multi_ads'];
   const okF = [];
@@ -373,6 +376,7 @@ const adsets = Object.fromEntries(adsetIds.map((id) => {
       return tg;
     })(),
     b: budget(a),
+    dt: a.destination_type || null,
   }];
 }));
 const campaigns = Object.fromEntries(campIds.map((id) => [id, {
@@ -420,11 +424,18 @@ if (leadAdIds.length) {
 
 const withTpl = Object.values(ads).filter((a) => a.tpl?.length);
 const allTpl = [...new Set(withTpl.flatMap((a) => a.tpl))];
+console.log('📨 Ад-сеты, ведущие в переписку (куда ведёт → шаблоны в объявлениях):');
+for (const [id, a] of Object.entries(adsets)) {
+  if (!/(MESSENGER|WHATSAPP|INSTAGRAM_DIRECT|MESSAGING)/.test(a.dt || '')) continue;
+  const its = Object.values(ads).filter((x) => x.as === id);
+  console.log(`  ${campaigns[a.c]?.n || a.c} / ${a.n} [${a.dt}, ${a.s}]: объявлений ${its.length}, с шаблоном ${its.filter((x) => x.tpl?.length).length}`);
+}
 console.log(`💬 Шаблоны переписки найдены в ${withTpl.length} из ${Object.keys(ads).length} объявлений, разных текстов: ${allTpl.length}`);
 allTpl.slice(0, 30).forEach((t) => console.log(`  «${t.replace(/\s+/g, ' ').slice(0, 90)}»`));
-if (!allTpl.length) {
-  console.log('  Meta не отдала тексты шаблонов. Карта текстовых полей креативов с перепиской (ищем, где лежит шаблон):');
-  for (const cid of (globalThis.__convCr || []).slice(0, 4)) {
+{
+  const noTpl = (globalThis.__convCr || []).filter((cid) => !templatesOf(crRaw[cid] || {}).length);
+  if (noTpl.length) console.log(`  Креативов в переписку без найденного шаблона: ${noTpl.length}. Карта их текстовых полей (ищем, где лежит шаблон):`);
+  for (const cid of noTpl.slice(0, 4)) {
     const leaf = [];
     const walk = (x, p) => {
       if (x == null) return;

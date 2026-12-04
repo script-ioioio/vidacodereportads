@@ -134,7 +134,7 @@ function adByTemplate(chat, d) {
 const rowsAdDay = new Set(meta.rows.filter((r) => r[2] > 0).map((r) => `${r[1]}|${r[0]}`));
 const adsetDay = new Set(meta.rows.filter((r) => r[2] > 0).map((r) => `${meta.ads[r[1]]?.as}|${r[0]}`));
 // Шаблон из config (kommo.adGreetings) → активные в день заявки кампании переписок нужного языка (и услуги, если указана)
-function campByGreeting(g, d) {
+function campByGreeting(g, d, origin) {
   const days = [d, addDays(d, -1), addDays(d, -2)];
   const goal = g.goal || null; // цель не важна: шаблоны бывают и в «Вовлечённости», и в «Переписках»
   const keys = g.lang ? (LANG[norm(g.lang)] || [norm(g.lang)]) : null;
@@ -149,6 +149,13 @@ function campByGreeting(g, d) {
     x.spend += r[2]; x.by[di] += r[6]; conv.set(r[1], x);
   }
   let pool = [...conv.values()].filter((x) => x.spend > 0);
+  // объявления, у которых Meta отдала ДРУГИЕ шаблоны, — точно не наши
+  const gt = tnorm(g.text);
+  pool = pool.filter((x) => { const t = meta.ads[x.ad]?.tpl || []; return !t.length || t.some((y) => tnorm(y).includes(gt) || gt.includes(tnorm(y))); });
+  // ад-сет должен вести туда, откуда написал клиент: Messenger / WhatsApp / Instagram Direct
+  const dtRe = origin === 'fb' ? /MESSENGER/ : origin === 'wa' ? /WHATSAPP/ : origin === 'ig' ? /INSTAGRAM_DIRECT/ : /(MESSENGER|WHATSAPP|INSTAGRAM_DIRECT|MESSAGING)/;
+  const byDt = pool.filter((x) => dtRe.test(meta.adsets[x.as]?.dt || ''));
+  if (byDt.length) pool = byDt;
   if (!pool.length) return { hit: null, level: `в день заявки не крутилась ни одна кампания${goal ? ` «${goal}»` : ''}${g.service ? ` услуги ${g.service}` : ''}` };
   // если указана цель/услуга нет — берём только кампании, где Meta вообще считает переписки
   if (!goal) { const msgC = new Set(meta.rows.filter((r) => r[6] > 0).map((r) => meta.ads[r[1]]?.c)); const p2 = pool.filter((x) => msgC.has(x.c)); if (p2.length) pool = p2; }
@@ -242,7 +249,7 @@ if (kommo.enabled) {
     // шаблон приветствия из рекламы → кампания или услуга
     if (!hit && l.greeting?.campaign && index.has(norm(l.greeting.campaign))) { hit = index.get(norm(l.greeting.campaign)); how = 'шаблон переписки'; }
     else if (!hit && l.greeting && l.ch <= 4) {
-      const g = campByGreeting(l.greeting, l.d);
+      const g = campByGreeting(l.greeting, l.d, l.origin);
       hit = g.hit; how = `шаблон «${l.greeting.text.slice(0, 40)}» → ${g.level}`;
       if (!g.hit) { how = null; vwhy = `шаблон переписки Meta, кампания не определена: ${g.level}`; }
     }
