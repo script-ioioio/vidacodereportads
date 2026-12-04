@@ -165,7 +165,13 @@
         "wix",
         "wordpress"
       ],
-      "adGreetings": [],
+      "adGreetings": [
+        {
+          "text": "Hi! I'd like to get a consultation",
+          "lang": "EN",
+          "goal": "MESSAGE"
+        }
+      ],
       "readMessages": true,
       "messagesDays": 120,
       "messagesPerTalk": 20,

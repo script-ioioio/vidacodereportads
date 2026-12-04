@@ -161,6 +161,13 @@ if (C.readMessages !== false && talksBy.size) {
 // ---------- 5. Классификация источника
 const CH = { meta_form: 1, meta_wa: 2, meta_ig: 3, meta_other: 4, ig: 5, wa: 6, site: 7, other: 8, fb: 9, tg: 10, google: 11, comment: 12, dup: 13, test: 14, meta_likely: 15, followup: 16 };
 const greetings = (C.adGreetings || []).filter((g) => g?.text);
+// сравнение текстов без регистра, пунктуации и эмодзи: «Hi! I'd like…» = «hi i d like…»
+const tn = (x) => lc(x).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+const sameText = (msg, tpl) => {
+  const m = tn(msg), t = tn(tpl);
+  if (!m || !t) return false;
+  return m.includes(t) || (m.length >= 10 && t.includes(m));
+};
 const originType = (o) => {
   const x = lc(o);
   if (/comment|коммент/.test(x)) return 'comment';
@@ -196,7 +203,7 @@ for (const l of rawLeads) {
 
   const parts = String(l.name || '').split('|').map((x) => x.trim()).filter(Boolean);
   const nameMeta = parts.length > 1 && parts.some((x) => (C.metaTags || ['META']).some((t) => lc(x) === lc(t)));
-  const lang = parts.find((x) => /^(es|en|eng|ru|rus|esp|ca|cat|fr|de|it)$/i.test(x)) || null;
+  let lang = parts.find((x) => /^(es|en|eng|ru|rus|esp|ca|cat|fr|de|it)$/i.test(x)) || null;
   const svcName = nameMeta ? parts.find((x) => !(C.metaTags || ['META']).some((t) => lc(x) === lc(t)) && x !== lang) || null : null;
   // данные отслеживания Meta из вкладки «Статистика» (Meta Ads ad ID / campaign ID / ad set ID / source, ctwa_clid…)
   const trackRe = new RegExp(C.metaTrackingFieldPattern || '(meta ads|facebook ads|^ad[ _]?id$|campaign[ _]?id|ad ?set[ _]?id|creative[ _]?id|ctwa|fbclid|leadgen)', 'i');
@@ -230,8 +237,8 @@ for (const l of rawLeads) {
     const utm = fields.utm_source || fields['utm source'];
     if (!why && utm && has(utm, C.metaUtmSources)) { why = `utm_source=${utm}`; sure = true; }
     if (!why && msgs.length) {
-      greeting = greetings.find((gr) => msgs.some((m) => lc(m).includes(lc(gr.text))));
-      if (greeting) { why = `шаблон приветствия: «${greeting.text.slice(0, 40)}»`; sure = true; }
+      greeting = greetings.find((gr) => msgs.some((m) => sameText(m, gr.text)));
+      if (greeting) { why = `шаблон переписки: «${greeting.text.slice(0, 40)}»`; sure = true; if (!lang && greeting.lang) lang = greeting.lang; }
     }
     if (!why) { const w = has(fieldStr, C.metaClickIds); if (w) { why = `метка клика Meta в поле: «${w}»`; sure = true; } }
     // 4) слабые признаки — только в сообщениях самого клиента
@@ -265,7 +272,7 @@ for (const l of rawLeads) {
     price: Number(l.price || 0),
     contact: l._embedded?.contacts?.find((c) => c.is_main)?.id || l._embedded?.contacts?.[0]?.id || null,
     ch: CH[ch], why, origin,
-    greeting: greeting ? { campaign: greeting.campaign || null, service: greeting.service || null } : null,
+    greeting: greeting ? { campaign: greeting.campaign || null, service: greeting.service || null, lang: greeting.lang || null, goal: greeting.goal || null, text: greeting.text } : null,
     svc: svcName || greeting?.service || null,
     lang,
     metaLeadId: (C.leadIdFields || ['lead id']).map((f) => fields[lc(f)]).find((v) => /^\d{8,}$/.test(String(v || '').trim())) || null,

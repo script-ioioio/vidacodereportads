@@ -111,7 +111,8 @@ for (const [id, a] of Object.entries(meta.ads)) for (const t of a.tpl || []) { c
 function adByTemplate(chat, d) {
   if (!chat?.length || !tplIndex.length) return null;
   const msgs = chat.map(tnorm).filter((x) => x.length >= 4);
-  const hits = tplIndex.filter(([n]) => msgs.some((m) => m.includes(n) || (m.length >= 10 && n.includes(m))));
+  const close = (m, n) => m.includes(n) || (m.length >= 10 && n.includes(m)); // без регистра, пунктуации, эмодзи
+  const hits = tplIndex.filter(([n]) => msgs.some((m) => close(m, n)));
   if (!hits.length) return null;
   // только объявления, которые крутились в день заявки (или за 2 дня до)
   const days = [d, addDays(d, -1), addDays(d, -2)];
@@ -128,6 +129,22 @@ function adByTemplate(chat, d) {
   return { hit: null, text, level: `шаблон в ${camps.length} кампаниях — кампанию не определить`, ambiguous: true };
 }
 const rowsAdDay = new Set(meta.rows.filter((r) => r[2] > 0).map((r) => `${r[1]}|${r[0]}`));
+const adsetDay = new Set(meta.rows.filter((r) => r[2] > 0).map((r) => `${meta.ads[r[1]]?.as}|${r[0]}`));
+// Шаблон из config (kommo.adGreetings) → активные в день заявки кампании переписок нужного языка (и услуги, если указана)
+function campByGreeting(g, d) {
+  const days = [d, addDays(d, -1), addDays(d, -2)];
+  const goal = g.goal || 'MESSAGE';
+  let camps = Object.entries(meta.campaigns).filter(([, c]) => c.goal === goal && (!g.service || norm(c.svc) === norm(g.service)));
+  camps = camps.filter(([id]) => days.some((x) => spendByCampDay.get(`${id}|${x}`) > 0));
+  if (!camps.length) return { hit: null, level: `в день заявки не крутилась ни одна кампания «${goal}»${g.service ? ` услуги ${g.service}` : ''}` };
+  const keys = g.lang ? (LANG[norm(g.lang)] || [norm(g.lang)]) : null;
+  const sets = Object.entries(meta.adsets).filter(([id, a]) => camps.some(([c]) => c === a.c) && days.some((x) => adsetDay.has(`${id}|${x}`))
+    && (!keys || norm(a.n).split(/[^a-zа-я0-9+]+/i).some((w) => keys.includes(w))));
+  if (sets.length === 1) return { hit: { adset: sets[0][0] }, level: `аудитория${g.lang ? ` ${g.lang}` : ''}` };
+  const cs = [...new Set((sets.length ? sets.map(([, a]) => a.c) : camps.map(([id]) => id)))];
+  if (cs.length === 1) return { hit: { campaign: cs[0] }, level: sets.length ? `кампания (${sets.length} аудиторий${g.lang ? ` ${g.lang}` : ''})` : 'кампания' };
+  return { hit: null, level: `${cs.length} кампаний${g.lang ? ` с языком ${g.lang}` : ''} — укажите услугу в шаблоне` };
+}
 
 // --- Сверка с лид-формами Meta
 const LF = meta.leadforms || { access: null, leads: [] };
@@ -188,7 +205,12 @@ if (kommo.enabled) {
       if (k) { hit = index.get(k); how = 'текст примечания/переписки'; }
     }
     // шаблон приветствия из рекламы → кампания или услуга
-    if (!hit && l.greeting?.campaign && index.has(norm(l.greeting.campaign))) { hit = index.get(norm(l.greeting.campaign)); how = 'шаблон приветствия'; }
+    if (!hit && l.greeting?.campaign && index.has(norm(l.greeting.campaign))) { hit = index.get(norm(l.greeting.campaign)); how = 'шаблон переписки'; }
+    else if (!hit && l.greeting && l.ch <= 4) {
+      const g = campByGreeting(l.greeting, l.d);
+      hit = g.hit; how = `шаблон «${l.greeting.text.slice(0, 40)}» → ${g.level}`;
+      if (!g.hit) { how = null; vwhy = `шаблон переписки Meta, кампания не определена: ${g.level}`; }
+    }
     // услуга из названия сделки («NAD+ | META | ES») или шаблона → кампания этой услуги, активная в день заявки; язык → аудитория
     if (!hit && !chOverride && (l.svc || l.greeting?.service) && (typeof l.ch !== 'number' || l.ch <= 4)) {
       const svc = l.svc || l.greeting.service;
@@ -220,6 +242,16 @@ if (kommo.enabled) {
     const why = [vwhy, verify && /признаков рекламы нет/.test(baseWhy) ? baseWhy.replace(/, признаков рекламы нет/, '') : baseWhy, hit && how ? `кампания по: ${how}` : null].filter(Boolean).join(' · ');
     // [дата, ad_id, adset_id, campaign_id, этап(0 новый,1 квал,2 продажа,3 отказ), сумма, id контакта, канал, id сделки, причина, этап в Kommo, сверено с Meta (1/0), id этапа]
     leads.push([l.d, ad, adset, campaign, stageOf(l), l.price, l.contact || null, ch, l.id, why, l.statusName || '', verify, l.status]);
+  }
+  { // диагностика шаблонов без текстов клиентов (логи Actions могут быть публичными)
+    const inRange = kommo.leads.filter((l) => l.d >= meta.range.since && l.d <= meta.range.until);
+    const chats = inRange.filter((l) => ['wa', 'ig', 'fb'].includes(l.origin));
+    const withText = chats.filter((l) => l.chat?.length);
+    const byTpl = leads.filter((x) => /шаблон/.test(x[9])).length;
+    console.log(`💬 Сверка шаблонов: шаблонов из кабинета ${new Set(tplIndex.map((x) => x[0])).size}, из config ${(kc.classify?.adGreetings || []).length}; чатов WA/IG/FB ${chats.length}, из них с прочитанным текстом ${withText.length}; опознано по шаблону ${byTpl}`);
+    if (chats.length && !withText.length) console.log('  ⚠️ Тексты чатов Kommo не прочитаны — сверка по шаблонам невозможна (нужен доступ «External chat history» у интеграции)');
+    const fresh = chats.filter((l) => l.d >= addDays(meta.range.until, -2));
+    fresh.forEach((l) => console.log(`  сделка ${l.id} (${l.d}, ${l.origin}): текст ${l.chat?.length ? 'есть' : 'НЕ прочитан'} → ${leads.find((x) => x[8] === l.id)?.[9]?.slice(0, 90) || '—'}`));
   }
   console.log(`🔗 Kommo: сделок с рекламы Meta ${metaLeads} (подтверждено Meta: ${verified}), привязано к кампании ${attributed}; не подтверждено: ${unverified}; всего ${leads.length}`);
   const missing = LF.leads.filter((x) => !x.organic && !matchedLf.has(x.id)).length;

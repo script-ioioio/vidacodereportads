@@ -242,21 +242,23 @@ console.log(`  видео: ${Object.keys(vidRaw).length} из ${videoIds.length}
 // Шаблоны переписки из креатива: приветствие, быстрые ответы (ice breakers), готовое сообщение клиента (autofill/prefill)
 function templatesOf(c) {
   const out = new Set();
-  const walk = (x, key = '') => {
+  const TXT = /(text|title|content|message|body|prefill|autofill|greeting|response|question)/i;
+  const CTX = /(welcome|prefill|pre_fill|autofill|auto_fill|ice_?breaker|template|greeting|message_extension|whatsapp|messenger)/i;
+  // inCtx = строка лежит внутри блока шаблона переписки (welcome/prefill/ice breakers…)
+  const walk = (x, key = '', inCtx = false) => {
     if (x == null) return;
+    const ctx = inCtx || CTX.test(key);
     if (typeof x === 'string') {
-      if (/^[\[{]/.test(x.trim())) { try { return walk(JSON.parse(x), key); } catch { /* не JSON */ } }
-      if (/(text|title|content|message|body|prefill|autofill|greeting|response)/i.test(key) && x.trim().length >= 6 && !/^https?:/.test(x)) out.add(x.trim().slice(0, 300));
+      if (/^[\[{]/.test(x.trim())) { try { return walk(JSON.parse(x), key, ctx); } catch { /* не JSON */ } }
+      if (ctx && TXT.test(key) && x.trim().length >= 6 && !/^https?:/.test(x) && !/^[A-Z_]+$/.test(x.trim())) out.add(x.trim().slice(0, 300));
       return;
     }
-    if (Array.isArray(x)) return x.forEach((v) => walk(v, key));
-    if (typeof x === 'object') for (const [k, v] of Object.entries(x)) walk(v, k);
+    if (Array.isArray(x)) return x.forEach((v) => walk(v, key, ctx));
+    if (typeof x === 'object') for (const [k, v] of Object.entries(x)) walk(v, k, ctx);
   };
-  const s = c.object_story_spec || {};
-  walk(s.link_data?.page_welcome_message, 'message'); walk(s.video_data?.page_welcome_message, 'message');
-  walk(s.photo_data?.page_welcome_message, 'message'); walk(s.page_welcome_message, 'message');
-  walk(c.page_welcome_message, 'message');
-  walk(c.asset_feed_spec?.additional_data, 'message'); walk(c.asset_feed_spec?.message_extensions, 'message');
+  // Весь креатив, но берём только тексты внутри блоков шаблона переписки
+  walk(c.object_story_spec); walk(c.asset_feed_spec);
+  walk(c.page_welcome_message, 'page_welcome_message', true);
   return [...out];
 }
 
@@ -399,7 +401,10 @@ if (leadAdIds.length) {
 }
 
 const withTpl = Object.values(ads).filter((a) => a.tpl?.length);
-console.log(`💬 Шаблоны переписки найдены в ${withTpl.length} объявлениях${withTpl[0] ? `, пример: «${withTpl[0].tpl[0].slice(0, 60)}»` : ''}`);
+const allTpl = [...new Set(withTpl.flatMap((a) => a.tpl))];
+console.log(`💬 Шаблоны переписки найдены в ${withTpl.length} из ${Object.keys(ads).length} объявлений, разных текстов: ${allTpl.length}`);
+allTpl.slice(0, 30).forEach((t) => console.log(`  «${t.replace(/\s+/g, ' ').slice(0, 90)}»`));
+if (!allTpl.length) console.log('  Meta не отдала тексты шаблонов → впишите их вручную в config.json → kommo.adGreetings (см. README)');
 
 console.log('🔎 Типы действий в кабинете (для настройки config.json → meta):');
 console.log('   ' + [...seenActions].sort().join('\n   '));
