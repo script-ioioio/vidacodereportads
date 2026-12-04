@@ -221,6 +221,23 @@ const adsetsRaw = await fromEdge('adsets',
   'name,effective_status,targeting,optimization_goal,destination_type,daily_budget,lifetime_budget', adsetIds, STATUS_PARAM);
 const campsRaw = await fromEdge('campaigns', 'name,effective_status,objective,daily_budget,lifetime_budget', campIds, STATUS_PARAM);
 
+// Шаблон переписки (готовое сообщение клиента) Meta может хранить вне object_story_spec.
+// Пробуем доп. поля креатива по одному: какие API примет — дочитываем для креативов объявлений с переписками.
+{
+  const convAds = new Set(rows.filter((r) => r[6] > 0).map((r) => r[1]));
+  const convCr = [...new Set([...convAds].map((id) => adsRaw[id]?.creative?.id).filter(Boolean))];
+  const EXTRA_CR = ['page_welcome_message', 'messenger_sponsored_message', 'platform_customizations', 'degrees_of_freedom_spec', 'contextual_multi_ads'];
+  const okF = [];
+  if (convCr[0]) for (const f of EXTRA_CR) {
+    try { await graph(url(convCr[0], { fields: f })); okF.push(f); } catch { /* поле недоступно */ }
+  }
+  if (okF.length) for (const cid of convCr.slice(0, 80)) {
+    try { const x = await graph(url(cid, { fields: okF.join(',') })); if (crRaw[cid]) crRaw[cid]._extra = x; } catch { /* пропуск */ }
+  }
+  console.log(`🔎 Креативов с перепиской: ${convCr.length}; доп. поля шаблона: ${okF.join(', ') || 'нет'}`);
+  globalThis.__convCr = convCr;
+}
+
 // Превью и видео: берём лучшую доступную картинку из всех мест, где Meta её хранит
 const mediaOf = (c) => {
   const s = c.object_story_spec || {}, af = c.asset_feed_spec || {};
@@ -259,6 +276,7 @@ function templatesOf(c) {
   // Весь креатив, но берём только тексты внутри блоков шаблона переписки
   walk(c.object_story_spec); walk(c.asset_feed_spec);
   walk(c.page_welcome_message, 'page_welcome_message', true);
+  if (c._extra) for (const [k, v] of Object.entries(c._extra)) if (k !== 'id') walk(v, k, /welcome|sponsored_message/.test(k));
   return [...out];
 }
 
@@ -404,7 +422,21 @@ const withTpl = Object.values(ads).filter((a) => a.tpl?.length);
 const allTpl = [...new Set(withTpl.flatMap((a) => a.tpl))];
 console.log(`💬 Шаблоны переписки найдены в ${withTpl.length} из ${Object.keys(ads).length} объявлений, разных текстов: ${allTpl.length}`);
 allTpl.slice(0, 30).forEach((t) => console.log(`  «${t.replace(/\s+/g, ' ').slice(0, 90)}»`));
-if (!allTpl.length) console.log('  Meta не отдала тексты шаблонов → впишите их вручную в config.json → kommo.adGreetings (см. README)');
+if (!allTpl.length) {
+  console.log('  Meta не отдала тексты шаблонов. Карта текстовых полей креативов с перепиской (ищем, где лежит шаблон):');
+  for (const cid of (globalThis.__convCr || []).slice(0, 4)) {
+    const leaf = [];
+    const walk = (x, p) => {
+      if (x == null) return;
+      if (typeof x === 'string') { const t = x.trim(); if (/^[\[{]/.test(t)) { try { return walk(JSON.parse(t), p + '(json)'); } catch {} } if (t.length >= 4 && !/^https?:/.test(t)) leaf.push(`${p} = ${t.replace(/\s+/g, ' ').slice(0, 70)}`); return; }
+      if (Array.isArray(x)) return x.forEach((v, i) => walk(v, `${p}[${i}]`));
+      if (typeof x === 'object') for (const [k, v] of Object.entries(x)) if (!/(url|hash|image|thumbnail|video_id|picture)$/i.test(k)) walk(v, p ? `${p}.${k}` : k);
+    };
+    const c = crRaw[cid] || {};
+    walk({ object_story_spec: c.object_story_spec, asset_feed_spec: c.asset_feed_spec, extra: c._extra }, '');
+    console.log(`  креатив ${cid}:`); leaf.slice(0, 40).forEach((x) => console.log(`    ${x}`));
+  }
+}
 
 console.log('🔎 Типы действий в кабинете (для настройки config.json → meta):');
 console.log('   ' + [...seenActions].sort().join('\n   '));

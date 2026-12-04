@@ -586,7 +586,7 @@ function cpsOf(m) {
   return sales ? spend / sales : null;
 }
 function addM(m, r, o, cid) { if (cid) { m.cm ||= {}; m.cm[cid] = (m.cm[cid] || 0) + r[o]; } m.spend += r[o]; m.impr += r[o + 1]; m.clicks += r[o + 2]; m.link += r[o + 3]; m.conv += r[o + 4]; m.repl += r[o + 5]; m.lead += r[o + 6]; m.fol += r[o + 7]; m.pv += r[o + 8] || 0; m.sl += r[o + 9] || 0; }
-const CH_LABEL = { 1: 'Meta · лид-форма', 2: 'Meta · реклама → WhatsApp', 3: 'Meta · реклама → Instagram', 4: 'Meta · реклама (прочее)', 5: 'Instagram Direct (органика)', 6: 'WhatsApp (органика)', 7: 'Сайт', 8: 'Другое', 9: 'Facebook Messenger', 10: 'Telegram', 11: 'Google', 12: 'Комментарии Instagram (не лиды)', 13: 'Дубли (исключены)', 14: 'Тестовые (исключены)', 15: 'Возможно реклама (проверить)', 16: 'Переписка после заявки (тот же клиент)', 17: 'Реклама не подтверждена Meta (проверить)' };
+const CH_LABEL = { 1: 'Meta · лид-форма', 2: 'Meta · реклама → WhatsApp', 3: 'Meta · реклама → Instagram', 4: 'Meta · реклама → Messenger / прочее', 5: 'Instagram Direct (органика)', 6: 'WhatsApp (органика)', 7: 'Сайт', 8: 'Другое', 9: 'Facebook Messenger', 10: 'Telegram', 11: 'Google', 12: 'Комментарии Instagram (не лиды)', 13: 'Дубли (исключены)', 14: 'Тестовые (исключены)', 15: 'Возможно реклама (проверить)', 16: 'Переписка после заявки (тот же клиент)', 17: 'Реклама не подтверждена Meta (проверить)' };
 const EXCLUDED_CH = new Set([12, 13, 14, 16]);
 const isMetaLead = (l) => (l[7] || 1) <= 4;
 function addK(m, l) { if (l[4] === 2) { const c = leadCamp(l); if (c) { m.ck ||= {}; m.ck[c] = (m.ck[c] || 0) + 1; } } m.kl++; if (l[4] === 1 || l[4] === 2) m.kq++; if (l[4] === 2) { m.kw++; m.kr += l[5] || 0; if (l[6]) (m.cs ||= new Set()).add(l[6]); } }

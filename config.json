@@ -168,8 +168,7 @@
       "adGreetings": [
         {
           "text": "Hi! I'd like to get a consultation",
-          "lang": "EN",
-          "goal": "MESSAGE"
+          "lang": "EN"
         }
       ],
       "readMessages": true,

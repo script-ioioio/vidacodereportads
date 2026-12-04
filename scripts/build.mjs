@@ -91,7 +91,10 @@ function campBySvc(svc, d, ch, lang) {
   const score = ([id]) => days.reduce((a, x) => { const r = resByCampDay.get(`${id}|${x}`); return a + (r ? (ch === 1 ? r.lead : ch === 2 || ch === 3 ? r.conv : r.lead + r.conv) : 0); }, 0);
   return pool.sort((a, b) => score(b) - score(a))[0][0];
 }
-const LANG = { es: ['es', 'esp', 'spa'], en: ['en', 'eng'], eng: ['en', 'eng'], ru: ['ru', 'rus'], rus: ['ru', 'rus'] };
+const L_ES = ['es', 'esp', 'spa', 'spanish', 'espanol', 'español', 'castellano', 'испанский', 'исп'];
+const L_EN = ['en', 'eng', 'english', 'ingles', 'inglés', 'англ', 'английский'];
+const L_RU = ['ru', 'rus', 'russian', 'ruso', 'рус', 'русский'];
+const LANG = { es: L_ES, esp: L_ES, en: L_EN, eng: L_EN, english: L_EN, ru: L_RU, rus: L_RU };
 function adsetByLang(campaign, lang) {
   if (!lang) return null;
   const keys = LANG[norm(lang)] || [norm(lang)];
@@ -133,17 +136,49 @@ const adsetDay = new Set(meta.rows.filter((r) => r[2] > 0).map((r) => `${meta.ad
 // Шаблон из config (kommo.adGreetings) → активные в день заявки кампании переписок нужного языка (и услуги, если указана)
 function campByGreeting(g, d) {
   const days = [d, addDays(d, -1), addDays(d, -2)];
-  const goal = g.goal || 'MESSAGE';
-  let camps = Object.entries(meta.campaigns).filter(([, c]) => c.goal === goal && (!g.service || norm(c.svc) === norm(g.service)));
-  camps = camps.filter(([id]) => days.some((x) => spendByCampDay.get(`${id}|${x}`) > 0));
-  if (!camps.length) return { hit: null, level: `в день заявки не крутилась ни одна кампания «${goal}»${g.service ? ` услуги ${g.service}` : ''}` };
+  const goal = g.goal || null; // цель не важна: шаблоны бывают и в «Вовлечённости», и в «Переписках»
   const keys = g.lang ? (LANG[norm(g.lang)] || [norm(g.lang)]) : null;
-  const sets = Object.entries(meta.adsets).filter(([id, a]) => camps.some(([c]) => c === a.c) && days.some((x) => adsetDay.has(`${id}|${x}`))
-    && (!keys || norm(a.n).split(/[^a-zа-я0-9+]+/i).some((w) => keys.includes(w))));
-  if (sets.length === 1) return { hit: { adset: sets[0][0] }, level: `аудитория${g.lang ? ` ${g.lang}` : ''}` };
-  const cs = [...new Set((sets.length ? sets.map(([, a]) => a.c) : camps.map(([id]) => id)))];
-  if (cs.length === 1) return { hit: { campaign: cs[0] }, level: sets.length ? `кампания (${sets.length} аудиторий${g.lang ? ` ${g.lang}` : ''})` : 'кампания' };
-  return { hit: null, level: `${cs.length} кампаний${g.lang ? ` с языком ${g.lang}` : ''} — укажите услугу в шаблоне` };
+  const langOk = (as) => !keys || norm(meta.adsets[as]?.n || '').split(/[^a-zа-яñé0-9+]+/i).some((w) => keys.includes(w));
+  const campOk = (c) => c && (!goal || c.goal === goal) && (!g.service || norm(c.svc) === norm(g.service));
+  // объявления подходящих кампаний: [ad, adset, campaign, переписки по дням]
+  const conv = new Map();
+  for (const r of meta.rows) {
+    const di = days.indexOf(r[0]); if (di < 0) continue;
+    const a = meta.ads[r[1]]; if (!a || !campOk(meta.campaigns[a.c])) continue;
+    const x = conv.get(r[1]) || { ad: r[1], as: a.as, c: a.c, spend: 0, by: [0, 0, 0] };
+    x.spend += r[2]; x.by[di] += r[6]; conv.set(r[1], x);
+  }
+  let pool = [...conv.values()].filter((x) => x.spend > 0);
+  if (!pool.length) return { hit: null, level: `в день заявки не крутилась ни одна кампания${goal ? ` «${goal}»` : ''}${g.service ? ` услуги ${g.service}` : ''}` };
+  // если указана цель/услуга нет — берём только кампании, где Meta вообще считает переписки
+  if (!goal) { const msgC = new Set(meta.rows.filter((r) => r[6] > 0).map((r) => meta.ads[r[1]]?.c)); const p2 = pool.filter((x) => msgC.has(x.c)); if (p2.length) pool = p2; }
+  const withLang = pool.filter((x) => langOk(x.as));
+  let note = '';
+  if (keys && withLang.length) pool = withLang; else if (keys) note = ` (аудиторий с языком ${g.lang} не найдено в названиях)`;
+  const lvl = (arr, src) => {
+    const ads = [...new Set(arr.map((x) => x.ad))], sets = [...new Set(arr.map((x) => x.as))], cs = [...new Set(arr.map((x) => x.c))];
+    if (ads.length === 1) return { hit: { ad: ads[0] }, level: `объявление${src}${note}` };
+    if (sets.length === 1) return { hit: { adset: sets[0] }, level: `аудитория${src}${note}` };
+    if (cs.length === 1) return { hit: { campaign: cs[0] }, level: `кампания${src}${note}` };
+    return null;
+  };
+  // 1) Meta засчитала переписку в день заявки (потом — днём раньше, двумя днями раньше)
+  for (let i = 0; i < 3; i++) {
+    const withConv = pool.filter((x) => x.by[i] > 0);
+    if (!withConv.length) continue;
+    const r = lvl(withConv, `, по перепискам Meta за ${days[i]}`);
+    if (r) return r;
+    // несколько кампаний с переписками — берём ту, где их больше всего, если она явно лидирует
+    const byC = new Map(); withConv.forEach((x) => byC.set(x.c, (byC.get(x.c) || 0) + x.by[i]));
+    const top = [...byC].sort((p, q) => q[1] - p[1]);
+    if (top.length > 1 && top[0][1] > top[1][1]) return { hit: { campaign: top[0][0] }, level: `кампания, больше всего переписок Meta за ${days[i]}${note}` };
+    break;
+  }
+  // 2) без переписок в статистике — по тому, что крутилось
+  const r = lvl(pool, `, крутилась в день заявки`);
+  if (r) return r;
+  const cs = [...new Set(pool.map((x) => x.c))];
+  return { hit: null, level: `${cs.length} кампаний${goal ? ` «${goal}»` : ''}${g.lang ? ` с языком ${g.lang}` : ''} крутились в эти дни — укажите service у шаблона` };
 }
 
 // --- Сверка с лид-формами Meta
@@ -251,7 +286,7 @@ if (kommo.enabled) {
     console.log(`💬 Сверка шаблонов: шаблонов из кабинета ${new Set(tplIndex.map((x) => x[0])).size}, из config ${(kc.classify?.adGreetings || []).length}; чатов WA/IG/FB ${chats.length}, из них с прочитанным текстом ${withText.length}; опознано по шаблону ${byTpl}`);
     if (chats.length && !withText.length) console.log('  ⚠️ Тексты чатов Kommo не прочитаны — сверка по шаблонам невозможна (нужен доступ «External chat history» у интеграции)');
     const fresh = chats.filter((l) => l.d >= addDays(meta.range.until, -2));
-    fresh.forEach((l) => console.log(`  сделка ${l.id} (${l.d}, ${l.origin}): текст ${l.chat?.length ? 'есть' : 'НЕ прочитан'} → ${leads.find((x) => x[8] === l.id)?.[9]?.slice(0, 90) || '—'}`));
+    fresh.forEach((l) => { const x = leads.find((y) => y[8] === l.id); console.log(`  сделка ${l.id} (${l.d}, ${l.origin}): текст ${l.chat?.length ? "есть" : "НЕ прочитан"} → ${x?.[9]?.slice(0, 200) || "—"} → ${x?.[3] ? meta.campaigns[x[3]]?.n : "кампания не определена"}${x?.[2] ? " / " + meta.adsets[x[2]]?.n : ""}`); });
   }
   console.log(`🔗 Kommo: сделок с рекламы Meta ${metaLeads} (подтверждено Meta: ${verified}), привязано к кампании ${attributed}; не подтверждено: ${unverified}; всего ${leads.length}`);
   const missing = LF.leads.filter((x) => !x.organic && !matchedLf.has(x.id)).length;
