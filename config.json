@@ -14,9 +14,7 @@
     ],
     "siteLeadActions": [
       "offsite_conversion.fb_pixel_lead",
-      "offsite_complete_registration_add_meta_leads",
-      "offsite_conversion.fb_pixel_complete_registration",
-      "offsite_conversion.fb_pixel_submit_application"
+      "lead"
     ]
   },
   "naming": {
@@ -101,7 +99,16 @@
       "ad_id",
       "utm_content",
       "utm_term",
-      "utm_campaign"
+      "utm_campaign",
+      "utm_source",
+      "объявление",
+      "рекламная кампания",
+      "кампания",
+      "ad name",
+      "campaign name",
+      "adset name",
+      "form name",
+      "форма"
     ],
     "qualifiedStatusIds": [],
     "wonStatusIds": [
@@ -109,6 +116,62 @@
     ],
     "lostStatusIds": [
       143
-    ]
+    ],
+    "classify": {
+      "metaTags": [
+        "META"
+      ],
+      "metaSourceKeywords": [
+        "facebook lead",
+        "lead ads",
+        "leadgen",
+        "meta ads",
+        "instagram ads",
+        "facebook ads"
+      ],
+      "leadFormSourceKeywords": [
+        "lead ads",
+        "leadgen",
+        "lead form",
+        "лид-форм",
+        "instant form"
+      ],
+      "metaUtmSources": [
+        "facebook",
+        "instagram",
+        "fb",
+        "ig",
+        "meta"
+      ],
+      "metaTextKeywords": [
+        "anuncio",
+        "publicidad",
+        "реклам",
+        "advert",
+        "fbclid",
+        "ctwa",
+        "ad_id",
+        "facebook ad",
+        "instagram ad",
+        "vi su anuncio",
+        "vi tu anuncio",
+        "увидел рекламу",
+        "увидела рекламу"
+      ],
+      "websiteKeywords": [
+        "сайт",
+        "site",
+        "web",
+        "форма",
+        "tilda",
+        "landing",
+        "wix",
+        "wordpress"
+      ],
+      "adGreetings": [],
+      "readMessages": true,
+      "messagesDays": 120,
+      "messagesPerTalk": 20
+    }
   }
 }

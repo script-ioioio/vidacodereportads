@@ -40,6 +40,11 @@ function parseName(name, objective) {
 }
 for (const c of Object.values(meta.campaigns)) Object.assign(c, parseName(c.n, c.o));
 
+// --- Лиды с сайта считаем только в кампаниях с целью SITE (в остальных пиксельные события — не заявки с сайта)
+const isSite = (cid) => meta.campaigns[cid]?.goal === 'SITE';
+for (const r of meta.rows) if (!isSite(meta.ads[r[1]]?.c)) r[11] = 0;
+for (const arr of Object.values(meta.demo || {})) for (const r of arr) if (!isSite(r[1])) r[13] = 0;
+
 // --- Атрибуция сделок Kommo к объявлениям / ад-сетам / кампаниям
 const norm = (s) => String(s ?? '').trim().toLowerCase();
 const index = new Map(); // значение → { ad?, adset?, campaign? }
@@ -58,22 +63,40 @@ const stageOf = (status) => {
 
 let attributed = 0;
 const leads = [];
+// Длинные названия (≥ 8 символов) и ID ищем и как подстроку в текстах примечаний и переписок
+const longKeys = [...index.keys()].filter((k) => k.length >= 8).sort((a, b) => b.length - a.length);
+const svcCamp = (svc) => Object.entries(meta.campaigns).find(([, c]) => norm(c.svc) === norm(svc))?.[0] || null;
+let metaLeads = 0;
 if (kommo.enabled) {
   for (const l of kommo.leads) {
     if (l.d < meta.range.since || l.d > meta.range.until) continue;
-    let hit = null;
+    const isMeta = typeof l.ch === 'number' ? l.ch <= 4 : l.ch !== 'ig';
+    let hit = null, how = null;
     for (const f of kc.attributionFields) {
       const v = l.fields[norm(f)];
-      if (v && index.has(norm(v))) { hit = index.get(norm(v)); break; }
+      if (v && index.has(norm(v))) { hit = index.get(norm(v)); how = `поле «${f}»`; break; }
     }
+    // запасной путь: любое поле сделки или её название совпадает с ID/названием объявления, ад-сета или кампании
+    if (!hit) for (const v of [...Object.values(l.fields), l.name]) { if (v && index.has(norm(v))) { hit = index.get(norm(v)); how = 'поле сделки'; break; } }
+    // тексты примечаний и переписки: ищем ID или название объявления/кампании внутри текста
+    if (!hit && isMeta && l.texts?.length) {
+      const t = norm(l.texts.join(' \n '));
+      const k = longKeys.find((x) => t.includes(x));
+      if (k) { hit = index.get(k); how = 'текст примечания/переписки'; }
+    }
+    // шаблон приветствия из рекламы → кампания или услуга
+    if (!hit && l.greeting?.campaign && index.has(norm(l.greeting.campaign))) { hit = index.get(norm(l.greeting.campaign)); how = 'шаблон приветствия'; }
+    if (!hit && l.greeting?.service) { const c = svcCamp(l.greeting.service); if (c) { hit = { campaign: c }; how = 'шаблон приветствия (услуга)'; } }
     let ad = hit?.ad || null;
     let adset = hit?.adset || (ad ? meta.ads[ad].as : null);
     let campaign = hit?.campaign || (adset ? meta.adsets[adset]?.c : null) || (ad ? meta.ads[ad].c : null);
-    if (hit) attributed++;
-    // [дата, ad_id, adset_id, campaign_id, этап(0 новый,1 квал,2 продажа,3 отказ), сумма, id контакта]
-    leads.push([l.d, ad, adset, campaign, stageOf(l.status), l.price, l.contact || null]);
+    if (isMeta) { metaLeads++; if (hit) attributed++; }
+    const ch = typeof l.ch === 'number' ? l.ch : (l.ch === 'ig' ? 5 : 1);
+    const why = [l.why, how ? `кампания по: ${how}` : null].filter(Boolean).join(' · ');
+    // [дата, ad_id, adset_id, campaign_id, этап(0 новый,1 квал,2 продажа,3 отказ), сумма, id контакта, канал, id сделки, причина]
+    leads.push([l.d, ad, adset, campaign, stageOf(l.status), l.price, l.contact || null, ch, l.id, why]);
   }
-  console.log(`🔗 Kommo: привязано к рекламе ${attributed} из ${leads.length} сделок`);
+  console.log(`🔗 Kommo: сделок с рекламы Meta ${metaLeads}, из них привязано к кампании ${attributed}; всего сделок ${leads.length}`);
 }
 
 const data = {
@@ -89,7 +112,7 @@ const data = {
   demo: meta.demo || {},
   follows: !!meta.follows,
   visits: !!meta.visits,
-  kommo: { enabled: !!kommo.enabled, leads },
+  kommo: { enabled: !!kommo.enabled, domain: kommo.domain || null, leads },
 };
 
 // --- Шифрование: gzip → AES-256-GCM, ключ из пароля через PBKDF2-SHA256

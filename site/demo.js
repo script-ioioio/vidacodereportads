@@ -66,7 +66,8 @@ window.demoData = function () {
           const crmBase = conv + lead + sl;
           for (let x = 0; x < crmBase; x++) if (rnd() < 0.45) {
             const v = rnd(), stg = v < 0.12 ? 2 : v < 0.4 ? 1 : v < 0.62 ? 3 : 0;
-            leads.push([d, id, asid, cid, stg, stg === 2 ? Math.round(250 + rnd() * 1400) : 0, 'ct' + Math.floor(rnd() * 900)]);
+            leads.push([d, id, asid, cid, stg, stg === 2 ? Math.round(250 + rnd() * 1400) : 0, 'ct' + Math.floor(rnd() * 900), goal === 'LEADS' ? 1 : goal === 'MESSAGE' ? (rnd() < 0.7 ? 2 : 3) : 4, 100000 + leads.length,
+              goal === 'LEADS' ? 'источник: Facebook Lead Ads · кампания по: поле «рекламная кампания»' : goal === 'MESSAGE' ? 'шаблон приветствия: «Hola! Quiero saber más» · кампания по: шаблон приветствия' : 'тег META']);
           }
         }
       }
@@ -85,10 +86,15 @@ window.demoData = function () {
       }
     }
   });
-  for (let d = since; d <= until; d = addDays(d, 1)) if (rnd() < 0.4) leads.push([d, null, null, null, 0, 0]);
+  for (let d = since; d <= until; d = addDays(d, 1)) {
+    if (rnd() < 0.4) leads.push([d, null, null, null, rnd() < 0.2 ? 2 : 0, 0, 'ct' + Math.floor(rnd() * 900), 4, 100000 + leads.length, 'текст: «anuncio» · кампания не найдена']);
+    if (rnd() < 0.6) leads.push([d, null, null, null, rnd() < 0.15 ? 2 : 0, rnd() < 0.15 ? 600 : 0, 'ct' + Math.floor(rnd() * 900), 5, 100000 + leads.length, 'чат Instagram, признаков рекламы нет']);
+    if (rnd() < 0.3) leads.push([d, null, null, null, 0, 0, null, 7, 100000 + leads.length, 'сайт: Форма на сайте']);
+    if (rnd() < 0.2) leads.push([d, null, null, null, 0, 0, null, 6, 100000 + leads.length, 'чат WhatsApp, признаков рекламы нет']);
+  }
   return {
     v: 1, generatedAt: new Date().toISOString(),
     account: { id: 'act_000000', name: 'VidaCode · демо', currency: 'USD', timezone: 'Europe/Madrid' },
-    range: { since, until }, follows: false, visits: true, goals, campaigns, adsets, ads, rows, demo, kommo: { enabled: true, leads },
+    range: { since, until }, follows: false, visits: true, goals, campaigns, adsets, ads, rows, demo, kommo: { enabled: true, domain: 'vidacode.kommo.com', leads },
   };
 };

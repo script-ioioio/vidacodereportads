@@ -137,6 +137,11 @@ section.block { margin-bottom: 56px; }
 .bd-table th:first-child, .bd-table td:first-child { text-align: left; }
 .bd-table tbody tr { cursor: pointer; }
 .bd-table tbody tr:hover td { background: var(--surface-2); }
+.bd-table.deals td { white-space: normal; vertical-align: top; }
+.bd-table.deals td.why { color: var(--text-2); font-size: 12px; max-width: 360px; text-align: left; }
+.bd-table.deals td.l { text-align: left; }
+.bd-table.deals td.nw { white-space: nowrap; }
+.chdot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
 .bd-table tbody tr.sel td { background: color-mix(in srgb, var(--sage) 16%, var(--surface)); }
 .bd-table tbody tr.sel td:first-child { box-shadow: inset 3px 0 0 var(--sage); }
 .fchip { background: color-mix(in srgb, var(--sage) 18%, var(--surface)); border-color: var(--sage); }
@@ -408,6 +413,28 @@ html { background: var(--bg); }
       <div class="card tree" id="tree"></div>
     </section>
 
+    <!-- 04 ИСТОЧНИКИ СДЕЛОК -->
+    <section class="block" id="srcBlock">
+      <div class="eyebrow">04 / CRM</div>
+      <h2 class="sec">Источники сделок</h2>
+      <p class="lead-txt" id="srcLead">Все сделки Kommo за период: откуда пришли и почему так решено. Квал. лиды, продажи и LTV в сводке считаются только по сделкам с рекламы Meta.</p>
+      <div class="card" style="margin-bottom:16px">
+        <div class="card-hd"><h3>По каналам</h3></div>
+        <div class="card-bd"><div class="tbl-scroll"><table class="bd-table" id="srcTbl"><thead></thead><tbody></tbody><tfoot></tfoot></table></div></div>
+      </div>
+      <div class="card">
+        <div class="card-hd">
+          <h3>Сделки</h3>
+          <select class="sel" id="srcCh" aria-label="Канал"></select>
+          <select class="sel" id="srcAttr" aria-label="Привязка"></select>
+          <div class="sp"></div>
+          <span class="note" style="margin:0" id="srcCount"></span>
+        </div>
+        <div class="card-bd"><div class="tbl-scroll" style="max-height:560px;overflow:auto"><table class="bd-table deals" id="dealTbl"><thead></thead><tbody></tbody></table></div>
+          <div class="more"><button class="btn sm hidden" id="dealMore" type="button">Показать ещё</button></div></div>
+      </div>
+    </section>
+
     <p class="note" id="note"></p>
   </div>
 </section>
@@ -487,7 +514,7 @@ const MET = {
   cpsl:   { l: 'Цена лида с сайта', f: () => fmt.money, calc: (m) => div(m.spend, m.sl), low: 1 },
   pv:     { l: 'Посещения профиля IG', hint: 'Сколько раз открыли профиль Instagram после взаимодействия с рекламой', f: () => fmt.int },
   cppv:   { l: 'Цена посещения профиля', f: () => fmt.money, calc: (m) => div(m.spend, m.pv), low: 1 },
-  kl:     { l: 'Лиды CRM', f: () => fmt.int, crm: 1 },
+  kl:     { l: 'Лиды CRM с рекламы', hint: 'Сделки Kommo, которые разбор определил как пришедшие с рекламы Meta (см. блок «Источники сделок»)', f: () => fmt.int, crm: 1 },
   cpkl:   { l: 'Цена лида CRM', f: () => fmt.money, calc: (m) => div(m.spend, m.kl), low: 1, crm: 1 },
   kq:     { l: 'Квал. лиды', hint: 'Сделки Kommo в статусах квалификации (и дальше, включая продажу)', f: () => fmt.int, crm: 1 },
   cpkq:   { l: 'Стоимость квал. лида', f: () => fmt.money, calc: (m) => div(m.spend, m.kq), low: 1, crm: 1 },
@@ -498,9 +525,11 @@ const MET = {
 };
 const val = (m, k) => (MET[k].calc ? MET[k].calc(m) : m[k]);
 const RESULT_UNIT = { conv: 'перепис.', lead: 'лидов', sl: 'лидов с сайта', link: 'кликов', fol: 'подпис.', clicks: 'кликов', impr: 'показов', pv: 'посещ.' };
-const z = () => ({ spend: 0, impr: 0, clicks: 0, link: 0, conv: 0, repl: 0, lead: 0, fol: 0, pv: 0, sl: 0, kl: 0, kq: 0, kw: 0, kr: 0, cs: null });
+const z = () => ({ spend: 0, impr: 0, clicks: 0, link: 0, conv: 0, repl: 0, lead: 0, fol: 0, pv: 0, sl: 0, kl: 0, km: 0, ki: 0, kq: 0, kw: 0, kr: 0, cs: null });
 function mergeM(m, x) { for (const f in m) { if (f === 'cs') { if (x.cs) { m.cs ||= new Set(); x.cs.forEach((c) => m.cs.add(c)); } } else m[f] += x[f] || 0; } }
 function addM(m, r, o) { m.spend += r[o]; m.impr += r[o + 1]; m.clicks += r[o + 2]; m.link += r[o + 3]; m.conv += r[o + 4]; m.repl += r[o + 5]; m.lead += r[o + 6]; m.fol += r[o + 7]; m.pv += r[o + 8] || 0; m.sl += r[o + 9] || 0; }
+const CH_LABEL = { 1: 'Meta · лид-форма', 2: 'Meta · реклама → WhatsApp', 3: 'Meta · реклама → Instagram', 4: 'Meta · реклама (прочее)', 5: 'Instagram Direct (органика)', 6: 'WhatsApp (органика)', 7: 'Сайт', 8: 'Другое', 9: 'Facebook Messenger', 10: 'Telegram' };
+const isMetaLead = (l) => (l[7] || 1) <= 4;
 function addK(m, l) { m.kl++; if (l[4] === 1 || l[4] === 2) m.kq++; if (l[4] === 2) { m.kw++; m.kr += l[5] || 0; if (l[6]) (m.cs ||= new Set()).add(l[6]); } }
 // LTV: вся выручка клиента (все его оплаченные сделки за загруженный период) ÷ число клиентов, пришедших с рекламы
 let REV_BY_CONTACT = new Map();
@@ -549,7 +578,7 @@ function compute(from, to, full = true) {
     addM(g(day, r[0]), r, 2); addM(g(camp, a.c), r, 2); addM(g(adset, a.as), r, 2); addM(g(ad, r[1]), r, 2);
   }
   if (HAS_K()) for (const l of D.kommo.leads) {
-    if (l[0] < from || l[0] > to) continue;
+    if (l[0] < from || l[0] > to || !isMetaLead(l)) continue;
     const c = leadCamp(l);
     if (c ? !passCamp(c) : filtersOn()) continue;
     addK(tot, l);
@@ -608,7 +637,7 @@ function aggregate(dims, from, to, withDay = false, ign = null) {
       for (const m of put(dims.map((d) => campVal(d, a.c)), r[0])) addM(m, r, 2);
     }
     if (HAS_K()) for (const l of D.kommo.leads) {
-      if (l[0] < from || l[0] > to) continue;
+      if (l[0] < from || l[0] > to || !isMetaLead(l)) continue;
       const c = leadCamp(l);
       if (c ? !passCamp(c, ign) : filtersOn(ign)) continue;
       const parts = c ? dims.map((d) => campVal(d, c)) : dims.map((_, i) => (i === 0 ? 'Без атрибуции (CRM)' : '—'));
@@ -980,6 +1009,69 @@ function renderTree(r) {
 }
 const plural = (n, a, b, c) => { const m10 = n % 10, m100 = n % 100; return m10 === 1 && m100 !== 11 ? a : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? b : c; };
 
+/* =============== 04 источники сделок =============== */
+const STAGE_LABEL = ['В работе', 'Квалифицирован', 'Продажа', 'Отказ'];
+const chColor = (ch) => (ch <= 4 ? css('--s1') : ch === 5 ? css('--s3') : ch === 6 ? css('--s4') : ch === 7 ? css('--s2') : css('--s-other'));
+const SRC = { ch: 'all', attr: 'all', limit: 50 };
+function renderSources() {
+  const block = $('#srcBlock');
+  if (!HAS_K()) {
+    $('#srcTbl tbody').textContent = ''; $('#srcTbl thead').textContent = ''; $('#srcTbl tfoot').textContent = '';
+    $('#srcTbl tbody').append(h('tr', {}, h('td', { style: 'text-align:left;color:var(--text-3)', text: 'Kommo не подключён. Добавьте секреты KOMMO_DOMAIN и KOMMO_TOKEN — здесь появится разбор всех сделок по источникам.' })));
+    block.querySelectorAll('.card')[1].classList.add('hidden');
+    return;
+  }
+  block.querySelectorAll('.card')[1].classList.remove('hidden');
+  const inRange = D.kommo.leads.filter((l) => l[0] >= S.from && l[0] <= S.to);
+  const by = new Map();
+  for (const l of inRange) { const k = l[7] || 1; if (!by.has(k)) by.set(k, z()); addK(by.get(k), l); }
+  const total = inRange.length || 1;
+  const t = $('#srcTbl'); t.tHead.textContent = ''; t.tBodies[0].textContent = ''; t.tFoot.textContent = '';
+  t.tHead.append(h('tr', {}, ['Канал', 'Сделки', 'Доля', 'Квал.', 'Продажи', 'Конверсия в продажу', 'Выручка', 'LTV'].map((x, i) => h('th', { class: i ? '' : 'dimc', text: x }))));
+  const rows = [...by.entries()].sort((a, b) => a[0] - b[0]);
+  for (const [ch, m] of rows) {
+    const dot = h('span', { class: 'chdot' }); dot.style.background = chColor(ch);
+    const tr = h('tr', { class: SRC.ch === String(ch) ? 'sel' : '' }, h('td', { class: 'dimc' }, dot, h('b', { text: CH_LABEL[ch] || ch })),
+      h('td', { class: 'num', text: fmt.int(m.kl) }), h('td', { class: 'num', text: fmt.pct(m.kl / total) }),
+      h('td', { class: 'num', text: fmt.int(m.kq) }), h('td', { class: 'num', text: fmt.int(m.kw) }),
+      h('td', { class: 'num', text: fmt.pct(div(m.kw, m.kl)) }), h('td', { class: 'num', text: fmt.money0(m.kr) }), h('td', { class: 'num', text: fmt.money0(ltvOf(m)) }));
+    tr.addEventListener('click', () => { SRC.ch = SRC.ch === String(ch) ? 'all' : String(ch); $('#srcCh').value = SRC.ch; SRC.limit = 50; renderSources(); });
+    t.tBodies[0].append(tr);
+  }
+  const all = z(); for (const [, m] of rows) mergeM(all, m);
+  const metaM = z(); for (const [ch, m] of rows) if (ch <= 4) mergeM(metaM, m);
+  t.tFoot.append(h('tr', {}, h('td', { class: 'dimc', text: `С рекламы Meta: ${fmt.int(metaM.kl)} из ${fmt.int(all.kl)}` }), h('td', { class: 'num', text: fmt.int(all.kl) }), h('td'),
+    h('td', { class: 'num', text: fmt.int(all.kq) }), h('td', { class: 'num', text: fmt.int(all.kw) }), h('td', { class: 'num', text: fmt.pct(div(all.kw, all.kl)) }),
+    h('td', { class: 'num', text: fmt.money0(all.kr) }), h('td', { class: 'num', text: fmt.money0(ltvOf(all)) })));
+
+  // список сделок
+  let list = inRange.filter((l) => (SRC.ch === 'all' || String(l[7] || 1) === SRC.ch) &&
+    (SRC.attr === 'all' || (SRC.attr === 'yes' ? !!leadCamp(l) : !leadCamp(l) && isMetaLead(l))));
+  list.sort((a, b) => (a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : 0));
+  $('#srcCount').textContent = `${fmt.int(list.length)} ${plural(list.length, 'сделка', 'сделки', 'сделок')}`;
+  const dt = $('#dealTbl'); dt.tHead.textContent = ''; dt.tBodies[0].textContent = '';
+  dt.tHead.append(h('tr', {}, ['Дата', 'Сделка', 'Канал', 'Почему так решено', 'Кампания', 'Этап', 'Сумма'].map((x, i) => h('th', { class: [0, 1, 2, 3, 4].includes(i) ? 'l' : '', style: [0, 1, 2, 3, 4].includes(i) ? 'text-align:left' : null, text: x }))));
+  for (const l of list.slice(0, SRC.limit)) {
+    const camp = leadCamp(l), dot = h('span', { class: 'chdot' }); dot.style.background = chColor(l[7] || 1);
+    const link = D.kommo.domain && l[8] ? h('a', { href: `https://${D.kommo.domain}/leads/detail/${l[8]}`, target: '_blank', rel: 'noopener', text: `#${l[8]} ↗` }) : (l[8] ? `#${l[8]}` : '—');
+    dt.tBodies[0].append(h('tr', {},
+      h('td', { class: 'l num nw', text: fmt.date(l[0]) }), h('td', { class: 'l nw' }, link),
+      h('td', { class: 'l' }, dot, CH_LABEL[l[7] || 1] || ''), h('td', { class: 'why', text: l[9] || '—' }),
+      h('td', { class: 'l', text: camp ? D.campaigns[camp]?.n || camp : (isMetaLead(l) ? 'не привязана' : '—') }),
+      h('td', { text: STAGE_LABEL[l[4]] || '' }), h('td', { class: 'num', text: l[5] ? fmt.money0(l[5]) : '—' })));
+  }
+  if (!list.length) dt.tBodies[0].append(h('tr', {}, h('td', { colspan: 7, style: 'text-align:left;color:var(--text-3)', text: 'Нет сделок под выбранные условия' })));
+  $('#dealMore').classList.toggle('hidden', list.length <= SRC.limit);
+}
+function initSources() {
+  const chs = HAS_K() ? [...new Set(D.kommo.leads.map((l) => l[7] || 1))].sort((a, b) => a - b) : [];
+  fillSelect($('#srcCh'), [['all', 'Все каналы'], ...chs.map((c) => [String(c), CH_LABEL[c] || c])], SRC.ch);
+  fillSelect($('#srcAttr'), [['all', 'Любая привязка'], ['yes', 'Привязаны к кампании'], ['no', 'С рекламы, но без кампании']], SRC.attr);
+  $('#srcCh').onchange = (e) => { SRC.ch = e.target.value; SRC.limit = 50; renderSources(); };
+  $('#srcAttr').onchange = (e) => { SRC.attr = e.target.value; SRC.limit = 50; renderSources(); };
+  $('#dealMore').onclick = () => { SRC.limit += 50; renderSources(); };
+}
+
 /* =============== модалка креатива =============== */
 function openModal(id, m) {
   const ad = D.ads[id], as = D.adsets[ad.as], c = D.campaigns[ad.c];
@@ -1075,7 +1167,7 @@ function update() {
       (prev ? ` · сравнение с ${fmt.date(pf)} — ${fmt.date(pt)}` : '') +
       (filtersOn() ? ` · фильтр: ${[S.svc !== 'all' ? S.svc : null, S.goal !== 'all' ? goalLabel(S.goal) : null].filter(Boolean).join(', ')}` : '');
     $('#resetBtn').classList.toggle('hidden', !filtersOn());
-    renderKpis(r.tot, prev); renderDim(r); renderCharts(r); renderTree(r);
+    renderKpis(r.tot, prev); renderDim(r); renderCharts(r); renderTree(r); renderSources();
     $('#dash').classList.remove('loading');
   });
 }
@@ -1095,7 +1187,7 @@ function initDash() {
   const goalOpts = [...goalsUsed].map((g) => [g, goalLabel(g)])
     .concat(['SITE'].filter((g) => D.goals[g] && !goalsUsed.has(g)).map((g) => [g, `${goalLabel(g)} · пока нет кампаний`]));
   fillSelect($('#fGoal'), [['all', 'Все цели'], ...goalOpts], S.goal);
-  D.__hasSite = goalsUsed.has('SITE') || D.rows.some((r) => r[11] > 0);
+  D.__hasSite = goalsUsed.has('SITE');
   if (!D.__hasSite) { delete MET.sl; delete MET.cpsl; }
   REV_BY_CONTACT = new Map();
   if (HAS_K()) for (const l of D.kommo.leads) if (l[4] === 2 && l[6]) REV_BY_CONTACT.set(l[6], (REV_BY_CONTACT.get(l[6]) || 0) + (l[5] || 0));
@@ -1122,6 +1214,7 @@ function initDash() {
   let qt; $('#treeQ').oninput = (e) => { clearTimeout(qt); qt = setTimeout(() => { S.tq = e.target.value.trim(); renderTree(LAST); }, 200); };
   $('#note').textContent = 'Переписки — «Начатые переписки» Meta (окно 7 дней). Результат кампании выбирается по цели из названия: MESSAGE → переписки, LEADS → лиды, TRAFFIC → клики по ссылке. ' +
     (HAS_K() ? 'Лиды и продажи CRM — по дате создания сделки в Kommo.' : 'Kommo не подключён — метрики CRM скрыты.');
+  initSources();
   const [f, t] = presetRange(30); setRange(f, t, 30);
 }
 function initToggle() { [...$('#stToggle').children].forEach((b, i) => b.classList.toggle('on', (i === 0 ? 'all' : 'active') === S.st)); }
