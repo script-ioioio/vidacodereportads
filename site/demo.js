@@ -98,5 +98,6 @@ window.demoData = function () {
     v: 1, generatedAt: new Date().toISOString(),
     account: { id: 'act_000000', name: 'VidaCode · демо', currency: 'USD', timezone: 'Europe/Madrid' },
     range: { since, until }, follows: false, visits: true, goals, campaigns, adsets, ads, rows, demo, kommo: { enabled: true, domain: 'vidacode.kommo.com', leads },
+    recon: { access: true, forms: rows.filter((r) => r[8] > 0).flatMap((r) => Array.from({ length: r[8] }, (_, i) => [r[0], r[1], ads[r[1]].as, ads[r[1]].c, rnd() < 0.9 ? 1 : null, String(2600000000000000 + Math.floor(rnd() * 1e12))])) },
   };
 };

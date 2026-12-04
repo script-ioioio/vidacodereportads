@@ -346,6 +346,36 @@ console.log(hasFollows
   ? `👥 Подписчики: ${folTotal} (источник: ${EXTRA.includes('instagram_profile_follow') ? 'instagram_profile_follow' : [...followTypes].join(', ')})`
   : '👥 Подписчики: Meta API не отдаёт подписки для этого кабинета — пункт скрыт в дашборде');
 console.log(pvTotal > 0 ? `👤 Посещения профиля Instagram: ${pvTotal}` : '👤 Посещения профиля Instagram: нет данных — пункт скрыт');
+// 4. Заявки из лид-форм Meta (для сверки с CRM). Нужны права leads_retrieval + доступ к Странице.
+//    Телефон/email используются только для сопоставления с CRM и в дашборд не попадают.
+const leadAdIds = [...new Set(rows.filter((r) => r[8] > 0).map((r) => r[1]))];
+const leadforms = { access: null, error: null, leads: [] };
+if (leadAdIds.length) {
+  const sinceTs = Math.floor(new Date(`${since}T00:00:00Z`).getTime() / 1000);
+  for (const id of leadAdIds) {
+    try {
+      const list = await paged(url(`${id}/leads`, {
+        fields: 'id,created_time,ad_id,adset_id,campaign_id,form_id,is_organic,field_data',
+        filtering: JSON.stringify([{ field: 'time_created', operator: 'GREATER_THAN', value: sinceTs }]),
+        limit: '100',
+      }));
+      leadforms.access = true;
+      for (const x of list) {
+        const fd = Object.fromEntries((x.field_data || []).map((f) => [String(f.name).toLowerCase(), (f.values || [])[0]]));
+        const phone = String(fd.phone_number || fd.phone || fd['número_de_teléfono'] || '').replace(/\D/g, '').slice(-9) || null;
+        const email = String(fd.email || '').trim().toLowerCase() || null;
+        leadforms.leads.push({ id: x.id, d: dateInTz(new Date(x.created_time), tz), ad: x.ad_id || id, adset: x.adset_id || null, campaign: x.campaign_id || null, form: x.form_id || null, organic: !!x.is_organic, phone, email });
+      }
+    } catch (e) {
+      leadforms.access = false; leadforms.error = e.message;
+      break;
+    }
+  }
+  console.log(leadforms.access
+    ? `📝 Заявок в лид-формах Meta: ${leadforms.leads.length} (по ${leadAdIds.length} объявлениям)`
+    : `📝 Лид-формы Meta не читаются: ${String(leadforms.error).slice(0, 140)}\n   → нужен токен с leads_retrieval и доступом к Странице (README, шаг 2б). Сверка будет неполной.`);
+}
+
 console.log('🔎 Типы действий в кабинете (для настройки config.json → meta):');
 console.log('   ' + [...seenActions].sort().join('\n   '));
 
@@ -354,6 +384,7 @@ await writeJson('meta.json', {
   range: { since, until },
   rows, demo, ads, adsets, campaigns,
   follows: hasFollows,
+  leadforms,
   visits: pvTotal > 0,
 });
 console.log(`✅ Meta: ${rows.length} строк, ${adIds.length} объявлений, ${adsetIds.length} ад-сетов, ${campIds.length} кампаний`);

@@ -304,6 +304,7 @@ try {
     n++;
   }
   console.log(`🔗 Переписок/повторных сделок после заявки с рекламы: ${n}`);
+  for (const l of leads) l.phones = phoneOf.get(l.contact) || [];
 }
 
 // ---------- 6. Lead ID → объявление / ад-сет / кампания (Meta Lead Ads API)
@@ -316,13 +317,15 @@ if (withLeadId.length && !META_TOKEN) {
   let ok = 0, denied = null;
   for (const l of withLeadId) {
     try {
-      const u = `https://graph.facebook.com/${V}/${l.metaLeadId}?${new URLSearchParams({ fields: 'ad_id,adset_id,campaign_id,form_id,created_time', access_token: META_TOKEN })}`;
+      const u = `https://graph.facebook.com/${V}/${l.metaLeadId}?${new URLSearchParams({ fields: 'ad_id,adset_id,campaign_id,form_id,created_time,is_organic', access_token: META_TOKEN })}`;
       const b = await (await fetch(u)).json();
       if (b.error) {
-        if ([10, 200, 190, 100].includes(b.error.code) && /permission|leads_retrieval|does not exist|missing/i.test(b.error.message)) { denied = b.error.message; break; }
+        if (/permission|leads_retrieval|access token/i.test(b.error.message)) { denied = b.error.message; break; }
+        if (/does not exist|cannot be loaded|Unsupported get/i.test(b.error.message)) l.leadCheck = 'notfound';
         continue;
       }
       Object.assign(l, { metaAd: b.ad_id || null, metaAdset: b.adset_id || null, metaCampaign: b.campaign_id || null, metaForm: b.form_id || null });
+      l.leadCheck = b.ad_id ? 'ok' : 'noad'; // заявка без объявления = тестовая или органическая
       ok++;
       await sleep(60);
     } catch { /* сеть — пропускаем */ }

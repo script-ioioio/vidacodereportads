@@ -84,8 +84,8 @@ function campBySvc(svc, d, ch, lang) {
   // крутились в день заявки или в предыдущие 2 дня
   const days = [d, addDays(d, -1), addDays(d, -2)];
   const active = cands.filter(([id]) => days.some((x) => spendByCampDay.get(`${id}|${x}`) > 0));
-  const pool = active.length ? active : cands;
-  if (!pool.length) return null;
+  if (!active.length) return cands.length ? 'inactive' : null; // кампании услуги есть, но в день заявки не крутились
+  const pool = active;
   const score = ([id]) => days.reduce((a, x) => { const r = resByCampDay.get(`${id}|${x}`); return a + (r ? (ch === 1 ? r.lead : ch === 2 || ch === 3 ? r.conv : r.lead + r.conv) : 0); }, 0);
   return pool.sort((a, b) => score(b) - score(a))[0][0];
 }
@@ -102,12 +102,36 @@ const leads = [];
 // Длинные названия (≥ 8 символов) и ID ищем и как подстроку в текстах примечаний и переписок
 const longKeys = [...index.keys()].filter((k) => k.length >= 8).sort((a, b) => b.length - a.length);
 const svcCamp = (svc) => Object.entries(meta.campaigns).find(([, c]) => norm(c.svc) === norm(svc))?.[0] || null;
+// --- Сверка с лид-формами Meta
+const LF = meta.leadforms || { access: null, leads: [] };
+const lfById = new Map(LF.leads.map((x) => [String(x.id), x]));
+const lfByPhone = new Map(); LF.leads.forEach((x) => { if (x.phone && !x.organic) lfByPhone.set(x.phone, x); });
+const matchedLf = new Map();
+let verified = 0, unverified = 0;
 let metaLeads = 0;
 if (kommo.enabled) {
   for (const l of kommo.leads) {
     if (l.d < meta.range.since || l.d > meta.range.until) continue;
     const isMeta = typeof l.ch === 'number' ? l.ch <= 4 : l.ch !== 'ig';
-    let hit = null, how = null;
+    let hit = null, how = null, verify = 0, vwhy = null, chOverride = null;
+    // 0) Сверка с лид-формами Meta: по Lead ID или телефону
+    if (isMeta) {
+      const byId = l.metaLeadId && lfById.get(String(l.metaLeadId));
+      const byPhone = !byId && (l.phones || []).map((p) => lfByPhone.get(p)).find(Boolean);
+      const lf = byId && !byId.organic ? byId : byPhone;
+      if (lf) {
+        verify = 1; matchedLf.set(lf.id, l.id);
+        vwhy = `✅ заявка есть в лид-форме Meta (${byId ? 'Lead ID' : 'телефон'})`;
+        hit = meta.ads[lf.ad] ? { ad: lf.ad } : meta.adsets[lf.adset] ? { adset: lf.adset } : meta.campaigns[lf.campaign] ? { campaign: lf.campaign } : null;
+        how = 'лид-форма Meta'; chOverride = 1;
+      } else if ((byId && byId.organic) || l.leadCheck === 'noad') {
+        chOverride = 14; vwhy = '🧪 Lead ID есть в Meta, но без объявления — тестовая/органическая заявка';
+      } else if (l.leadCheck === 'notfound') {
+        chOverride = 17; vwhy = '⚠️ Lead ID не найден в Meta';
+      } else if (LF.access && l.ch === 1 && l.metaLeadId) {
+        chOverride = 17; vwhy = '⚠️ в лид-формах Meta нет заявки с таким Lead ID или телефоном';
+      } else if (l.leadCheck === 'ok') { verify = 1; vwhy = '✅ Lead ID подтверждён Meta'; }
+    }
     // 1) Lead ID → точное объявление из Meta Lead Ads API
     if (l.metaAd && meta.ads[l.metaAd]) { hit = { ad: l.metaAd }; how = 'Lead ID (Meta)'; }
     else if (l.metaAdset && meta.adsets[l.metaAdset]) { hit = { adset: l.metaAdset }; how = 'Lead ID (Meta)'; }
@@ -127,16 +151,18 @@ if (kommo.enabled) {
     // шаблон приветствия из рекламы → кампания или услуга
     if (!hit && l.greeting?.campaign && index.has(norm(l.greeting.campaign))) { hit = index.get(norm(l.greeting.campaign)); how = 'шаблон приветствия'; }
     // услуга из названия сделки («NAD+ | META | ES») или шаблона → кампания этой услуги, активная в день заявки; язык → аудитория
-    if (!hit && (l.svc || l.greeting?.service) && (typeof l.ch !== 'number' || l.ch <= 4)) {
+    if (!hit && !chOverride && (l.svc || l.greeting?.service) && (typeof l.ch !== 'number' || l.ch <= 4)) {
       const svc = l.svc || l.greeting.service;
       const c = campBySvc(svc, l.d, l.ch, l.lang);
-      if (c) {
+      if (c === 'inactive') { chOverride = 17; vwhy = `⚠️ в день заявки (${l.d}) кампании услуги «${svc}» не крутились`; }
+      else if (c) {
         const as = adsetByLang(c, l.lang);
         hit = as ? { adset: as } : { campaign: c };
         how = `услуга «${svc}»${as ? ` + язык ${l.lang}` : ''} из названия сделки`;
       }
     }
     let ch = typeof l.ch === 'number' ? l.ch : (l.ch === 'ig' ? 5 : 1);
+    if (chOverride) ch = chOverride;
     let whyMeta = null;
     // в поле сделки стоит кампания/объявление Meta → это лид с рекламы, даже если чат выглядел как органика
     if (hit && !isMeta && [5, 6, 8, 9, 10].includes(ch) && /поле/.test(how)) {
@@ -149,12 +175,15 @@ if (kommo.enabled) {
     let ad = hit?.ad || null;
     let adset = hit?.adset || (ad ? meta.ads[ad].as : null);
     let campaign = hit?.campaign || (adset ? meta.adsets[adset]?.c : null) || (ad ? meta.ads[ad].c : null);
-    if (ch <= 4) { metaLeads++; if (hit) attributed++; }
-    const why = whyMeta || [l.why, hit && how ? `кампания по: ${how}` : null].filter(Boolean).join(' · ');
-    // [дата, ad_id, adset_id, campaign_id, этап(0 новый,1 квал,2 продажа,3 отказ), сумма, id контакта, канал, id сделки, причина, этап в Kommo]
-    leads.push([l.d, ad, adset, campaign, stageOf(l), l.price, l.contact || null, ch, l.id, why, l.statusName || '']);
+    if (ch <= 4) { metaLeads++; if (hit) attributed++; if (verify) verified++; }
+    if (ch === 17) unverified++;
+    const why = [vwhy, whyMeta || l.why, hit && how ? `кампания по: ${how}` : null].filter(Boolean).join(' · ');
+    // [дата, ad_id, adset_id, campaign_id, этап(0 новый,1 квал,2 продажа,3 отказ), сумма, id контакта, канал, id сделки, причина, этап в Kommo, сверено с Meta (1/0)]
+    leads.push([l.d, ad, adset, campaign, stageOf(l), l.price, l.contact || null, ch, l.id, why, l.statusName || '', verify]);
   }
-  console.log(`🔗 Kommo: сделок с рекламы Meta ${metaLeads}, из них привязано к кампании ${attributed}; всего сделок ${leads.length}`);
+  console.log(`🔗 Kommo: сделок с рекламы Meta ${metaLeads} (подтверждено Meta: ${verified}), привязано к кампании ${attributed}; не подтверждено: ${unverified}; всего ${leads.length}`);
+  const missing = LF.leads.filter((x) => !x.organic && !matchedLf.has(x.id)).length;
+  if (LF.access) console.log(`📝 Заявок из лид-форм Meta нет в CRM: ${missing}`);
 }
 
 const data = {
@@ -171,6 +200,9 @@ const data = {
   follows: !!meta.follows,
   visits: !!meta.visits,
   kommo: { enabled: !!kommo.enabled, domain: kommo.domain || null, leads },
+  // сверка: [дата, ad, adset, campaign, id сделки в CRM или null, Lead ID] — без личных данных
+  recon: { access: LF.access, error: LF.error ? String(LF.error).slice(0, 200) : null,
+    forms: LF.leads.filter((x) => !x.organic && x.d >= meta.range.since).map((x) => [x.d, x.ad, x.adset, x.campaign || meta.ads[x.ad]?.c || null, matchedLf.get(x.id) || null, x.id]) },
 };
 
 // --- Шифрование: gzip → AES-256-GCM, ключ из пароля через PBKDF2-SHA256
