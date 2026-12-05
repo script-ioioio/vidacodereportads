@@ -613,14 +613,14 @@ const MET = {
   cpkla:  { l: 'Цена лида с формы', hint: 'Расход кампаний, которые ведут в лид-форму ÷ лиды с формы', f: () => fmt.money, calc: (m) => div(typeSpend(m, 'form'), m.kla), low: 1, crm: 1 },
   kls:    { l: 'Лиды с сайта (CRM)', hint: 'Сделки Kommo с рекламы, ведущей на сайт (кампании SITE)', f: () => fmt.int, crm: 1 },
   cpkls:  { l: 'Цена лида с сайта', hint: 'Расход кампаний, которые ведут на сайт ÷ лиды с сайта', f: () => fmt.money, calc: (m) => div(typeSpend(m, 'site'), m.kls), low: 1, crm: 1 },
-  kll:    { l: 'Лиды CRM', hint: 'Заявки в Kommo с лид-форм и сайта с рекламы Meta. Сверка с Meta по Lead ID и телефону — блок «Кабинет ↔ лид-формы ↔ CRM»', f: () => fmt.int, calc: (m) => m.kla + m.kls, crm: 1 },
+  kll:    { l: 'Лиды CRM', hint: 'Все сделки Kommo с рекламы Meta: лиды с формы + лиды с сайта + переписки', f: () => fmt.int, calc: (m) => m.kl, crm: 1 },
   klc:    { l: 'Переписки', hint: 'Сделки Kommo, которые пришли перепиской с рекламы Meta: WhatsApp, Instagram Direct, Messenger. Заявки с формы и сайта сюда не входят', f: () => fmt.int, crm: 1 },
   cpklc:  { l: 'Цена переписки', hint: 'Расход только кампаний переписок (цель MESSAGE или ад-сет ведёт в WhatsApp / Messenger / Instagram Direct) ÷ переписки из Kommo. Расход лид-форм, сайта и других кампаний не входит', f: () => fmt.money, calc: (m) => div(typeSpend(m, 'msg'), m.klc), low: 1, crm: 1 },
   kl:     { l: 'Лиды', hint: 'Сделки Kommo, которые разбор определил как пришедшие с рекламы Meta (см. блок «Источники сделок»)', f: () => fmt.int, crm: 1 },
   kq:     { l: 'Квал. лиды', hint: 'Сделки, которые есть или были на этапе «Квалифицированный лид» или правее (даже если потом ушли в отказ)', f: () => fmt.int, crm: 1 },
-  cpkq:   { l: 'Стоимость квал. лида', f: () => fmt.money, calc: (m) => div(m.spend, m.kq), low: 1, crm: 1 },
+  cpkq:   { l: 'Стоимость квал. лида', hint: 'Расход только кампаний на лиды (лид-форма, сайт, переписки) ÷ квал. лиды. Вовлечённость, подписчики, трафик и другие цели не входят', f: () => fmt.money, calc: (m) => div(leadSpend(m), m.kq), low: 1, crm: 1 },
   kw:     { l: 'Продажи', hint: 'Сделки с рекламы Meta, которые есть или были на этапе «Пришёл в клинику» или правее', f: () => fmt.int, crm: 1 },
-  cpkw:   { l: 'Стоимость продажи', hint: 'Расход только тех кампаний Meta, из которых пришли продажи ÷ число этих продаж', f: () => fmt.money, calc: cpsOf, low: 1, crm: 1 },
+  cpkw:   { l: 'Стоимость продажи', hint: 'Расход кампаний на лиды и переписки (лид-форма, сайт, переписки) ÷ продажи. Вовлечённость без переписок, подписчики, трафик не входят', f: () => fmt.money, calc: (m) => div(leadSpend(m), m.kw), low: 1, crm: 1 },
   kr:     { l: 'Выручка CRM', hint: 'Сумма поля «Бюджет» по продажам', f: () => fmt.money0, crm: 1 },
   ltv:    { l: 'LTV', hint: 'Сколько в среднем принёс клиент с рекламы: все его оплаченные сделки в Kommo ÷ число клиентов', f: () => fmt.money0, calc: ltvOf, crm: 1 },
 };
@@ -645,6 +645,12 @@ function initCType() {
     CTYPE[cid] = c.goal === 'SITE' ? 'site' : c.goal === 'LEADS' || dts.some((d) => d === 'ON_AD') ? 'form'
       : c.goal === 'MESSAGE' || dts.some((d) => MSG.test(d)) ? 'msg' : 'other';
   }
+}
+// Расход кампаний, завязанных на лиды: лид-форма, сайт, переписки
+function leadSpend(m) {
+  if (!m.cm) return null;
+  let s = 0; for (const c in m.cm) if (['form', 'site', 'msg'].includes(CTYPE[c])) s += m.cm[c];
+  return s;
 }
 function typeSpend(m, type) {
   if (!m.cm) return null;
@@ -686,7 +692,7 @@ const S = {
   from: null, to: null, preset: 30, svc: 'all', goal: 'all',
   d1: 'svc', d2: 'none', dimSort: { k: 'spend', d: -1 },
   met: 'spend', s1: 'none', s2: 'none',
-  st: 'all', tq: '', tsort: 'spend', openC: new Set(), openA: new Set(),
+  st: 'all', tq: '', tsort: 'num', openC: new Set(), openA: new Set(),
 };
 const goalLabel = (k) => D.goals[k]?.l || k;
 
@@ -1056,7 +1062,9 @@ function renderCharts(r) {
 const isActive = (st) => st === 'ACTIVE';
 function resultOf(cid, m) {
   const g = D.goals[D.campaigns[cid]?.goal] || { r: 'link' };
-  const k = g.r, n = m[k] || 0;
+  const k = g.r;
+  // Переписки берём из Kommo: Meta по этому кабинету переписки не отдаёт, а CRM сопоставляет чат с кампанией (шаблон, «Статистика», тег)
+  const n = k === 'conv' && HAS_K() ? (m.klc || 0) : (m[k] || 0);
   return { n, unit: RESULT_UNIT[k] || '', cost: k === 'impr' ? div(m.spend * 1000, m.impr) : div(m.spend, n), costLabel: k === 'impr' ? 'CPM' : 'за результат' };
 }
 function metricsBox(cid, m) {
@@ -1083,6 +1091,12 @@ function renderTree(r) {
   const sorter = (map, getCid) => (a, b) => {
     if (S.tsort === 'result') return resultOf(getCid(b), map[b]).n - resultOf(getCid(a), map[a]).n;
     if (S.tsort === 'cost') return (resultOf(getCid(a), map[a]).cost ?? Infinity) - (resultOf(getCid(b), map[b]).cost ?? Infinity);
+    if (S.tsort === 'num') {
+      // номер в начале названия: «003 | TEST 2 | …» → 3; без номера — в конец, по названию
+      const nm = (id) => D.campaigns[id]?.n || D.adsets[id]?.n || D.ads[id]?.n || '';
+      const no = (id) => { const x = nm(id).match(/^\s*(\d+)/); return x ? Number(x[1]) : Infinity; };
+      return (no(a) - no(b)) || nm(a).localeCompare(nm(b), 'ru', { numeric: true });
+    }
     if (S.tsort === 'name') return (D.campaigns[a]?.n || D.adsets[a]?.n || '').localeCompare(D.campaigns[b]?.n || D.adsets[b]?.n || '');
     return map[b].spend - map[a].spend;
   };
@@ -1623,7 +1637,7 @@ function initDash() {
   $('#splitClr').onclick = () => { S.s2 = 'none'; syncSplit(); renderCharts(LAST); };
   const tg = $('#stToggle'); tg.textContent = '';
   for (const [v, l] of [['all', 'Все'], ['active', 'Активные']]) tg.append(h('button', { type: 'button', class: S.st === v ? 'on' : '', text: l, onclick: () => { S.st = v; initToggle(); renderTree(LAST); } }));
-  fillSelect($('#treeSort'), [['spend', 'По расходу'], ['result', 'По результатам'], ['cost', 'По цене результата ↑'], ['name', 'По названию']], S.tsort);
+  fillSelect($('#treeSort'), [['num', 'По номеру'], ['spend', 'По расходу'], ['result', 'По результатам'], ['cost', 'По цене результата ↑'], ['name', 'По названию']], S.tsort);
   $('#treeSort').onchange = (e) => { S.tsort = e.target.value; renderTree(LAST); };
   let qt; $('#treeQ').oninput = (e) => { clearTimeout(qt); qt = setTimeout(() => { S.tq = e.target.value.trim(); renderTree(LAST); }, 200); };
   $('#note').textContent = 'Переписки — «Начатые переписки» Meta (окно 7 дней). Результат кампании выбирается по цели из названия: MESSAGE → переписки, LEADS → лиды, TRAFFIC → клики по ссылке. ' +
