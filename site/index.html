@@ -321,6 +321,20 @@ html { background: var(--bg); }
 .modal-box { background: linear-gradient(160deg, var(--surface), color-mix(in srgb, var(--surface) 92%, rgba(138,125,179,.4))); }
 .filters { background: color-mix(in srgb, var(--bg) 70%, transparent); }
 .th { box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); }
+
+/* 00 Выводы Claude */
+.ai-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.ai-head { font-size: 20px; line-height: 1.35; color: var(--heading); margin: 0 0 12px; font-weight: 500; }
+.ai-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.ai-list li { font-size: 14px; line-height: 1.45; color: var(--text-2); }
+.ai-list li b { display: block; color: var(--heading); font-weight: 600; margin-bottom: 2px; }
+.ai-card h3 { display: flex; align-items: center; gap: 8px; }
+.ai-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
+.ai-pr { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; padding: 2px 8px; border-radius: 999px; margin-right: 6px; border: 1px solid var(--line); color: var(--text-2); }
+.ai-pr.high { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 45%, transparent); }
+.ai-pr.mid { color: var(--s2); border-color: color-mix(in srgb, var(--s2) 45%, transparent); }
+.ai-verdict { font-size: 12px; font-weight: 600; white-space: nowrap; }
+.ai-meta { font-size: 12px; color: var(--text-3); }
 </style>
 </head>
 <body>
@@ -360,6 +374,22 @@ html { background: var(--bg); }
       <button class="btn sm hidden" id="resetBtn">Сбросить фильтры ×</button>
       <div class="sp"></div>
     </div>
+
+    <!-- 00 ВЫВОДЫ CLAUDE -->
+    <section class="block hidden" id="aiBlock">
+      <div class="eyebrow">00 / Выводы Claude</div>
+      <h2 class="sec">Что происходит и что делать</h2>
+      <p class="lead-txt" id="aiLead"></p>
+      <div class="card" style="margin-bottom:16px"><div class="card-bd" style="padding-top:20px">
+        <p class="ai-head" id="aiHeadline"></p>
+        <ul class="ai-list" id="aiSummary"></ul>
+      </div></div>
+      <div class="ai-grid" id="aiGrid"></div>
+      <div class="card hidden" id="aiCampCard" style="margin-top:16px">
+        <div class="card-hd"><h3>Вердикт по кампаниям</h3></div>
+        <div class="card-bd"><div class="tbl-scroll"><table class="bd-table deals" id="aiCamps"><thead></thead><tbody></tbody></table></div></div>
+      </div>
+    </section>
 
     <!-- 01 СВОДКА -->
     <section class="block">
@@ -404,6 +434,23 @@ html { background: var(--bg); }
           </div>
           <div class="note" id="chartNote"></div>
         </div>
+      </div>
+    </section>
+
+    <!-- 07 УСТРОЙСТВА И МЕСТА КОНВЕРСИИ -->
+    <section class="block" id="devBlock">
+      <div class="eyebrow">07 / Устройства и места конверсии</div>
+      <h2 class="sec">Где и с чего приходят квал. лиды</h2>
+      <p class="lead-txt">По выбранному периоду и фильтрам. Расход, показы и результаты — из Meta; лиды, квал и продажи — из Kommo (только сделки с рекламы Meta).</p>
+      <div class="card">
+        <div class="card-hd">
+          <h3>Разрез</h3>
+          <select class="sel" id="devDim" aria-label="Разрез"><option value="device">Устройства</option><option value="place">Место получения конверсии</option><option value="plat">Площадка и плейсмент</option></select>
+          <span class="ctl-label">сортировать</span>
+          <select class="sel" id="devSort" aria-label="Сортировка"><option value="spend">по расходу</option><option value="kq">по квал. лидам</option><option value="cpq">по цене квала</option><option value="res">по результатам Meta</option></select>
+        </div>
+        <div class="card-hd" style="padding-top:6px"><span class="note" style="margin:0" id="devNote"></span></div>
+        <div class="card-bd"><div class="tbl-scroll"><table class="bd-table" id="devTbl"><thead></thead><tbody></tbody><tfoot></tfoot></table></div></div>
       </div>
     </section>
 
@@ -1205,12 +1252,13 @@ function showPipeList(row, stage, arr) {
   $('#pipeList').classList.remove('hidden');
   $('#pipeListTitle').textContent = `${row} → ${stage}: ${arr.length} ${plural(arr.length, 'сделка', 'сделки', 'сделок')}`;
   const dt = $('#pipeDeals'); dt.tHead.textContent = ''; dt.tBodies[0].textContent = '';
-  dt.tHead.append(h('tr', {}, ['Дата', 'Сделка', 'Проверка', 'Аудитория / объявление', 'Почему с рекламы', 'Бюджет'].map((x, i) => h('th', { style: i < 5 ? 'text-align:left' : null, text: x }))));
+  dt.tHead.append(h('tr', {}, ['Дата', 'Сделка', 'Проверка', 'Аудитория / объявление', 'Путь по воронке', 'Почему с рекламы', 'Бюджет'].map((x, i) => h('th', { style: i < 6 ? 'text-align:left' : null, text: x }))));
   for (const l of [...arr].sort((a, b) => (a[0] < b[0] ? 1 : -1))) {
     const link = D.kommo.domain ? h('a', { href: `https://${D.kommo.domain}/leads/detail/${l[8]}`, target: '_blank', rel: 'noopener', text: `#${l[8]} ↗` }) : `#${l[8]}`;
     dt.tBodies[0].append(h('tr', {}, h('td', { class: 'l nw', text: fmt.date(l[0]) }), h('td', { class: 'l nw' }, link),
       h('td', { class: 'l nw', text: l[11] === 1 ? '✅ Meta' : '· не сверено' }),
       h('td', { class: 'l', text: [D.adsets[l[2]]?.n, D.ads[l[1]]?.n].filter(Boolean).join(' · ') || '—' }),
+      h('td', { class: 'why', text: (l[13] || 'истории смен этапа нет') + (l[4] === 1 && /отказ|lost|cancel/i.test(l[10] || '') ? ' · квал: закрыт в отказ с квал-этапа' : '') }),
       h('td', { class: 'why', text: l[9] || '—' }), h('td', { class: 'num', text: l[5] ? fmt.money0(l[5]) : '—' })));
   }
   $('#pipeList').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -1360,14 +1408,139 @@ function update() {
       (prev ? ` · сравнение с ${fmt.date(pf)} — ${fmt.date(pt)}` : '') +
       (filtersOn() ? ` · фильтр: ${[S.svc !== 'all' ? S.svc : null, S.goal !== 'all' ? goalLabel(S.goal) : null].filter(Boolean).join(', ')}` : '');
     $('#resetBtn').classList.toggle('hidden', !filtersOn());
-    renderKpis(r.tot, prev); renderDim(r); renderCharts(r); renderTree(r); renderSources(); renderPipe(); renderRecon();
+    renderKpis(r.tot, prev); renderDim(r); renderCharts(r); renderTree(r); renderSources(); renderPipe(); renderRecon(); renderDev();
     $('#dash').classList.remove('loading');
   });
+}
+
+/* =============== 07 устройства и места конверсии =============== */
+const PLACE = { 1: 'Лид-форма Meta', 2: 'WhatsApp', 3: 'Instagram Direct', 4: 'Messenger / прочее' };
+const DEV = { dim: 'device', sort: 'spend' };
+function renderDev() {
+  const from = S.from, to = S.to, crm = HAS_K();
+  const rows = new Map();
+  const row = (k) => { if (!rows.has(k)) rows.set(k, { spend: 0, impr: 0, link: 0, res: 0, kl: 0, kq: 0, kw: 0, kr: 0 }); return rows.get(k); };
+  const crmC = new Map();
+  if (crm) for (const l of D.kommo.leads) {
+    if (l[0] < from || l[0] > to || !isMetaLead(l)) continue;
+    const c = leadCamp(l); if (c ? !passCamp(c) : filtersOn()) continue;
+    const add = (x) => { x.kl++; if (l[4] === 1 || l[4] === 2) x.kq++; if (l[4] === 2) { x.kw++; x.kr += l[5] || 0; } };
+    const k = c || '__none';
+    if (!crmC.has(k)) crmC.set(k, { kl: 0, kq: 0, kw: 0, kr: 0, pl: new Map() });
+    const cc = crmC.get(k); add(cc);
+    const pk = PLACE[l[7] || 1]; if (!cc.pl.has(pk)) cc.pl.set(pk, { kl: 0, kq: 0, kw: 0, kr: 0 }); add(cc.pl.get(pk));
+  }
+  const t = $('#devTbl'); t.tHead.textContent = ''; t.tBodies[0].textContent = ''; t.tFoot.textContent = '';
+  let note = '';
+  if (DEV.dim === 'place') {
+    // Точно из CRM: канал сделки. Расход кампании делим между местами пропорционально её сделкам — оценка.
+    const spendC = new Map();
+    for (const r of D.rows) { if (r[0] < from || r[0] > to) continue; const a = D.ads[r[1]]; if (!a || !passCamp(a.c)) continue; const x = spendC.get(a.c) || { spend: 0, impr: 0, link: 0, res: 0 }; x.spend += r[2]; x.impr += r[3]; x.link += r[5]; x.res += r[6] + r[8] + (r[11] || 0); spendC.set(a.c, x); }
+    for (const cc of crmC.values()) for (const [pk, v] of cc.pl) { const x = row(pk); x.kl += v.kl; x.kq += v.kq; x.kw += v.kw; x.kr += v.kr; }
+    for (const [c, sp] of spendC) {
+      const cc = crmC.get(c);
+      if (!cc?.kl) { const x = row('Без сделок в CRM'); x.spend += sp.spend; x.impr += sp.impr; x.link += sp.link; x.res += sp.res; continue; }
+      for (const [pk, v] of cc.pl) { const sh = v.kl / cc.kl, x = row(pk); x.spend += sp.spend * sh; x.impr += sp.impr * sh; x.link += sp.link * sh; x.res += sp.res * sh; x.est = 1; }
+    }
+    note = 'Лиды, квал и продажи — точно, по каналу сделки в Kommo. ≈ — расход и результаты Meta кампании поделены между местами пропорционально её сделкам. «Без сделок в CRM» — расход кампаний, из которых за период сделок нет.';
+  } else {
+    if (!hasDemo('pd')) { $('#devNote').textContent = 'Разбивка по устройствам и плейсментам появится после следующей выгрузки Meta'; return; }
+    const keyOf = (r) => DEV.dim === 'device' ? demoLabel('device', r[3]) : demoLabel('placement', r[2]);
+    const share = new Map();
+    for (const r of D.demo.pd) {
+      if (r[0] < from || r[0] > to || !passCamp(r[1])) continue;
+      const k = keyOf(r), x = row(k), res = r[8] + r[10] + (r[13] || 0);
+      x.spend += r[4]; x.impr += r[5]; x.link += r[7]; x.res += res;
+      if (!share.has(r[1])) share.set(r[1], new Map());
+      const m = share.get(r[1]); const v = m.get(k) || { res: 0, spend: 0 }; v.res += res; v.spend += r[4]; m.set(k, v);
+    }
+    // CRM не знает устройство клиента: сделки кампании делим пропорционально её результатам в Meta (нет результатов — расходу)
+    let lost = 0;
+    for (const [c, cc] of crmC) {
+      const m = share.get(c);
+      if (!m) { lost += cc.kl; continue; }
+      const tr = [...m.values()].reduce((a, v) => a + v.res, 0), ts = [...m.values()].reduce((a, v) => a + v.spend, 0);
+      for (const [k, v] of m) { const sh = tr ? v.res / tr : ts ? v.spend / ts : 0, x = row(k); x.kl += cc.kl * sh; x.kq += cc.kq * sh; x.kw += cc.kw * sh; x.kr += cc.kr * sh; x.est = 1; }
+    }
+    note = 'Расход, показы и результаты — точно из Meta. ≈ — оценка: CRM не знает, с какого ' + (DEV.dim === 'device' ? 'устройства' : 'плейсмента') + ' пришёл клиент, поэтому сделки каждой кампании поделены пропорционально её результатам в Meta.' + (lost ? ` Не распределено сделок: ${lost} (без кампании или без данных разбивки).` : '');
+  }
+  const list = [...rows.entries()].map(([k, x]) => ({ k, ...x, cpq: x.kq ? x.spend / x.kq : null }));
+  const key = DEV.sort;
+  list.sort((a, b) => key === 'cpq' ? ((a.cpq ?? Infinity) - (b.cpq ?? Infinity)) : (b[key] || 0) - (a[key] || 0));
+  const isPlace = DEV.dim === 'place';
+  const n = (v, est) => (v == null ? '—' : est ? (v < 0.05 ? '0' : '≈ ' + (v >= 100 ? Math.round(v) : Math.round(v * 10) / 10).toLocaleString('ru-RU')) : fmt.int(v));
+  const money = (v, est) => (v == null || !isFinite(v) ? '—' : (est ? '≈ ' : '') + fmt.money(v));
+  const em = (x) => isPlace && x.est, ec = (x) => !isPlace && x.est;
+  const cols = [
+    ['Расход', (x) => money(x.spend, em(x))],
+    ['Показы', (x) => n(x.impr, em(x))],
+    ['CTR', (x) => fmt.pct2(div(x.link, x.impr))],
+    ['CPM', (x) => fmt.money(div(x.spend * 1000, x.impr))],
+    ['Результаты Meta', (x) => n(x.res, em(x))],
+    ['Цена результата', (x) => money(div(x.spend, x.res), em(x))],
+  ];
+  if (crm) cols.push(
+    ['Лиды CRM', (x) => n(x.kl, ec(x))],
+    ['Квал', (x) => n(x.kq, ec(x))],
+    ['Квал %', (x) => fmt.pct(div(x.kq, x.kl))],
+    ['Цена квала', (x) => money(div(x.spend, x.kq), x.est)],
+    ['Продажи', (x) => n(x.kw, ec(x))],
+    ['Выручка', (x) => (x.kr ? (ec(x) ? '≈ ' : '') + fmt.money0(x.kr) : '—')],
+  );
+  t.tHead.append(h('tr', {}, h('th', { class: 'dimc', text: isPlace ? 'Место конверсии' : DEV.dim === 'device' ? 'Устройство' : 'Плейсмент' }), cols.map(([l]) => h('th', { text: l }))));
+  for (const x of list) t.tBodies[0].append(h('tr', {}, h('td', { class: 'dimc' }, h('b', { text: x.k })), cols.map(([, f]) => h('td', { class: 'num', text: f(x) }))));
+  if (!list.length) t.tBodies[0].append(h('tr', {}, h('td', { colspan: cols.length + 1, style: 'text-align:left;color:var(--text-3)', text: 'Нет данных за период' })));
+  else {
+    const tot = list.reduce((a, x) => { for (const k of ['spend', 'impr', 'link', 'res', 'kl', 'kq', 'kw', 'kr']) a[k] += x[k] || 0; return a; }, { spend: 0, impr: 0, link: 0, res: 0, kl: 0, kq: 0, kw: 0, kr: 0 });
+    t.tFoot.append(h('tr', {}, h('td', { class: 'dimc', text: 'Итого' }), cols.map(([, f]) => h('td', { class: 'num', text: f(tot) }))));
+  }
+  $('#devNote').textContent = note;
+}
+
+function renderAI() {
+  const A = D.ai, block = $('#aiBlock');
+  if (!A || (!A.headline && !A.error)) { block.classList.add('hidden'); return; }
+  block.classList.remove('hidden');
+  if (!A.headline) { $('#aiLead').textContent = `Claude не смог сделать выводы: ${A.error}`; $('#aiHeadline').textContent = ''; return; }
+  const at = new Date(A.at);
+  $('#aiLead').textContent = `Обновлено ${at.toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} · по данным до ${fmt.date(A.period)} · последние 7 и 30 дней, весь кабинет (фильтры и календарь на этот блок не влияют)` + (A.stale ? ` · последнее обновление не удалось: ${A.stale}` : '');
+  $('#aiHeadline').textContent = A.headline || '';
+  const ul = $('#aiSummary'); ul.textContent = ''; (A.summary || []).forEach((x) => ul.append(h('li', { text: x })));
+  const grid = $('#aiGrid'); grid.textContent = '';
+  const card = (title, color, items) => {
+    if (!items?.length) return;
+    const list = h('ul', { class: 'ai-list' });
+    items.forEach((it) => {
+      if (typeof it === 'string') return list.append(h('li', { text: it }));
+      const pr = it.priority ? h('span', { class: 'ai-pr ' + (/выс/.test(it.priority) ? 'high' : /сред/.test(it.priority) ? 'mid' : ''), text: it.priority }) : null;
+      list.append(h('li', {}, h('b', {}, pr, it.title || ''), it.detail || ''));
+    });
+    const dot = h('span', { class: 'ai-dot' }); dot.style.background = color;
+    grid.append(h('div', { class: 'card ai-card' }, h('div', { class: 'card-hd' }, h('h3', {}, dot, title)), h('div', { class: 'card-bd' }, list)));
+  };
+  card('Что делать', 'var(--s1)', A.actions);
+  card('Работает', 'var(--good)', A.good);
+  card('Проседает', 'var(--bad)', A.bad);
+  card('Проблемы с данными', 'var(--s-other)', A.data_issues);
+  const cc = $('#aiCampCard'), t = $('#aiCamps');
+  cc.classList.toggle('hidden', !A.campaigns?.length);
+  if (A.campaigns?.length) {
+    t.tHead.textContent = ''; t.tBodies[0].textContent = '';
+    t.tHead.append(h('tr', {}, ['Кампания', 'Вердикт', 'Комментарий'].map((x) => h('th', { style: 'text-align:left', text: x }))));
+    const VC = { 'масштабировать': 'var(--good)', 'выключить': 'var(--bad)', 'оптимизировать': 'var(--s2)' };
+    A.campaigns.forEach((c) => {
+      const v = h('span', { class: 'ai-verdict', text: c.verdict || '' }); v.style.color = VC[c.verdict] || 'var(--text-2)';
+      t.tBodies[0].append(h('tr', {}, h('td', { class: 'l', text: c.name || '' }), h('td', { class: 'l nw' }, v), h('td', { class: 'why', text: c.note || '' })));
+    });
+  }
 }
 
 function fillSelect(sel, items, cur) { sel.textContent = ''; for (const [v, l] of items) sel.append(h('option', { value: v, text: l, selected: v === cur ? '' : null })); sel.value = cur; }
 
 function initDash() {
+  renderAI();
+  $('#devDim').addEventListener('change', (e) => { DEV.dim = e.target.value; renderDev(); });
+  $('#devSort').addEventListener('change', (e) => { DEV.sort = e.target.value; renderDev(); });
   // Подписчики: если Meta их не отдаёт — убираем отовсюду
   if (!(D.follows ?? false)) { delete MET.fol; delete MET.cpfol; }
   if (!(D.visits ?? false)) { delete MET.pv; delete MET.cppv; }

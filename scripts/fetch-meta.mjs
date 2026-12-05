@@ -219,6 +219,23 @@ const crRaw = await fromEdge('adcreatives',
   creativeIds, { thumbnail_width: '600', thumbnail_height: '600' });
 const adsetsRaw = await fromEdge('adsets',
   'name,effective_status,targeting,optimization_goal,destination_type,daily_budget,lifetime_budget', adsetIds, STATUS_PARAM);
+// Языки таргетинга: Meta отдаёт только ID локалей → названия через поиск adlocale
+const LOCALE = new Map();
+{
+  const need = new Set(Object.values(adsetsRaw).flatMap((a) => a.targeting?.locales || []).map(Number));
+  const tryQ = async (q) => {
+    try {
+      const b = await graph(url('search', { type: 'adlocale', limit: '1000', ...(q != null ? { q } : {}) }));
+      for (const x of b.data || []) LOCALE.set(Number(x.key), x.name);
+    } catch { /* пропуск */ }
+  };
+  if (need.size) {
+    await tryQ('');
+    for (const q of ['en', 'es', 'ru', 'ca', 'a', 'e', 'i', 'o', 'u', 'r', 'n']) { if ([...need].every((k) => LOCALE.has(k))) break; await tryQ(q); }
+    const miss = [...need].filter((k) => !LOCALE.has(k));
+    console.log(`🌐 Языки таргетинга: ${[...need].map((k) => LOCALE.get(k) || `#${k}`).join(', ')}${miss.length ? ` (без названия: ${miss.length})` : ''}`);
+  }
+}
 const campsRaw = await fromEdge('campaigns', 'name,effective_status,objective,daily_budget,lifetime_budget', campIds, STATUS_PARAM);
 
 // Шаблон переписки (готовое сообщение клиента) Meta может хранить вне object_story_spec.
@@ -317,7 +334,7 @@ function summarizeTargeting(t = {}, adset = {}) {
   if (exc.length) out.push(['Исключить интересы', exc.join(', ')]);
   if (t.custom_audiences?.length) out.push([adv ? 'Аудитории (рекомендация)' : 'Аудитории', names(t.custom_audiences).join(', ')]);
   if (t.excluded_custom_audiences?.length) out.push(['Исключить аудитории', names(t.excluded_custom_audiences).join(', ')]);
-  if (t.locales?.length) out.push(['Языки', `${t.locales.length} шт.`]);
+  if (t.locales?.length) out.push(['Языки', t.locales.map((k) => LOCALE.get(Number(k)) || `ID ${k}`).join(', ')]);
   const pl = t.publisher_platforms;
   if (pl?.length) {
     const pos = [...(t.instagram_positions || []).map((p) => `ig:${p}`), ...(t.facebook_positions || []).map((p) => `fb:${p}`)];
