@@ -306,7 +306,7 @@ if (kommo.enabled) {
 const data = {
   v: 1,
   generatedAt: new Date().toISOString(),
-  account: meta.account,
+  account: { ...meta.account, tz: meta.account?.timezone || cfg.timezone },
   range: meta.range,
   goals: Object.fromEntries([...N.goals.map((g) => [g.key, { l: g.label, r: g.result }]), ['OTHER', { l: 'Другое', r: 'link' }]]),
   campaigns: meta.campaigns,
@@ -316,7 +316,7 @@ const data = {
   demo: meta.demo || {},
   follows: !!meta.follows,
   visits: !!meta.visits,
-  kommo: { enabled: !!kommo.enabled, domain: kommo.domain || null, leads,
+  kommo: { enabled: !!kommo.enabled, domain: kommo.domain || null, leads, newest: kommo.newest || null,
     // этапы воронки: [id, название, воронка, порядок, тип: q — квал, s — продажа, l — отказ]
     stages: (kommo.stages || []).map(([id, n, pid, sort, pn]) => [id, n, pid, sort, (kommo.saleStages || []).includes(id) ? 's' : (kommo.lostStages || []).includes(id) ? 'l' : QUAL.has(id) ? 'q' : '', pn]) },
   // сверка: [дата, ad, adset, campaign, id сделки в CRM или null, Lead ID] — без личных данных

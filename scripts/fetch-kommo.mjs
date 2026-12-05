@@ -83,6 +83,8 @@ const leadParams = { with: 'contacts,source,loss_reason', 'filter[created_at][fr
 (K.pipelineIds || []).forEach((id, i) => { leadParams[`filter[pipeline_id][${i}]`] = String(id); });
 const rawLeads = await pages('/leads', leadParams, 'leads');
 console.log(`📦 Сделок за период: ${rawLeads.length}`);
+const newest = rawLeads.reduce((a, l) => (l.created_at > (a?.created_at || 0) ? l : a), null);
+if (newest) console.log(`🆕 Последняя сделка в Kommo: #${newest.id}, создана ${new Date(newest.created_at * 1000).toLocaleString('ru-RU', { timeZone: cfg.timezone || 'Europe/Madrid' })} (${cfg.timezone || 'Europe/Madrid'})`);
 const leadIds = new Set(rawLeads.map((l) => l.id));
 
 // ---------- 2б. История этапов: через какие этапы сделка проходила (для «был или есть в колонке»)
@@ -270,10 +272,12 @@ for (const l of rawLeads) {
     // Если после квала ушёл в «Отказ» — остаётся квалом.
     // Отказ считается квалом, только если сделку закрыли прямо с квал-этапа (или правее).
     // Был в квале, вернули в «Обработку», потом отказ → не квал.
+    // Квал: сейчас на квал-этапе или правее. Отказ — квал, только если ДО перевода в отказ сделка была
+    // на квал-этапе (по истории смен этапов Kommo). Вернули из квала назад и не в отказ — не квал.
     everQual: qualified.has(l.status_id) || (lostStages.has(l.status_id) && (() => {
       const mv = (moves.get(l.id) || []).sort((a, b) => a[0] - b[0]);
-      const toLost = [...mv].reverse().find((m) => lostStages.has(m[2]));
-      return toLost ? qualified.has(toLost[1]) : false;
+      const lostAt = [...mv].reverse().find((m) => lostStages.has(m[2]))?.[0] ?? Infinity;
+      return mv.some((m) => m[0] <= lostAt && (qualified.has(m[2]) || qualified.has(m[1])));
     })()),
     path: (moves.get(l.id) || []).sort((a, b) => a[0] - b[0]).map((m) => [dateInTz(m[0] * 1000, tz), statusNames[m[1]] || '', statusNames[m[2]] || '']),
     lost: lostStages.has(l.status_id),
@@ -375,5 +379,5 @@ console.log('🔖 Теги:'); [...tagCount].sort((a, b) => b[1] - a[1]).slice(0
 console.log('📥 Источники Kommo:'); [...srcCount].sort((a, b) => b[1] - a[1]).slice(0, 30).forEach(([t, n]) => console.log(`  ${t}: ${n}`));
 console.log('🏷️ Поля сделок:'); [...fieldNames].sort().forEach((f) => console.log(`  ${f}`));
 
-await writeJson('kommo.json', { enabled: true, domain: DOMAIN, statusNames, qualified: [...qualified], saleStages: [...saleStages], lostStages: [...lostStages], stages: stageList, leads });
+await writeJson('kommo.json', { enabled: true, domain: DOMAIN, statusNames, qualified: [...qualified], saleStages: [...saleStages], lostStages: [...lostStages], stages: stageList, leads, newest: newest ? newest.created_at * 1000 : null, fetchedAt: Date.now() });
 console.log(`✅ Kommo: ${leads.length} сделок разобрано`);
