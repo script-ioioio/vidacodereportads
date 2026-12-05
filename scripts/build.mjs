@@ -112,26 +112,43 @@ const svcCamp = (svc) => Object.entries(meta.campaigns).find(([, c]) => norm(c.s
 const tnorm = (x) => String(x || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const tplIndex = []; // [нормализованный текст, ad_id]
 for (const [id, a] of Object.entries(meta.ads)) for (const t of a.tpl || []) { const n = tnorm(t); if (n.length >= 6) tplIndex.push([n, id, t]); }
-function adByTemplate(chat, d) {
+function adByTemplate(chat, d, origin) {
   if (!chat?.length || !tplIndex.length) return null;
   const msgs = chat.map(tnorm).filter((x) => x.length >= 4);
   const close = (m, n) => m.includes(n) || (m.length >= 10 && n.includes(m)); // без регистра, пунктуации, эмодзи
   const hits = tplIndex.filter(([n]) => msgs.some((m) => close(m, n)));
   if (!hits.length) return null;
-  // только объявления, которые крутились в день заявки (или за 2 дня до)
+  const text = [...hits].sort((a, b) => b[0].length - a[0].length)[0][2];
   const days = [d, addDays(d, -1), addDays(d, -2)];
-  const activeAds = hits.filter(([, id]) => rowsAdDay.has(`${id}|${days[0]}`) || rowsAdDay.has(`${id}|${days[1]}`) || rowsAdDay.has(`${id}|${days[2]}`));
-  const pool = activeAds.length ? activeAds : hits;
-  const text = pool.sort((a, b) => b[0].length - a[0].length)[0][2];
+  const spendOn = (id, day) => adDaySpend.get(`${id}|${day}`) || 0;
+  // 1) Сверка даты: объявление с этим шаблоном должно крутиться В ДЕНЬ заявки (день — по часовому поясу кабинета Meta).
+  //    Если статистики Meta за этот день ещё нет совсем (задержка) — допускаем 2 предыдущих дня.
+  const campNames = (arr) => [...new Set(arr.map(([, id]) => meta.campaigns[meta.ads[id]?.c]?.n?.split('|').slice(0, 3).join('|').trim()))].join(', ');
+  let pool = hits.filter(([, id]) => spendOn(id, d) > 0), lag = '';
+  if (!pool.length) {
+    if (dayHasData.has(d)) return { hit: null, text, level: `шаблон есть в ${campNames(hits)}, но в день заявки (${d}) эти объявления не крутились — источник не подтверждён, проверьте`, ambiguous: true };
+    pool = hits.filter(([, id]) => days.slice(1).some((x) => spendOn(id, x) > 0));
+    if (!pool.length) return { hit: null, text, level: `шаблон есть в ${campNames(hits)}, но эти объявления не крутились ${days[2]}–${d}`, ambiguous: true };
+    lag = ` (статистики Meta за ${d} ещё нет — по предыдущим дням)`;
+  }
+  const narrow = (f) => { const p = pool.filter(f); if (p.length) pool = p; };
+  // 2) ад-сет ведёт туда, откуда написал клиент (WhatsApp / Instagram Direct / Messenger)
+  const dtRe = origin === 'fb' ? /MESSENGER/ : origin === 'wa' ? /WHATSAPP/ : origin === 'ig' ? /INSTAGRAM_DIRECT/ : null;
+  if (dtRe) narrow(([, id]) => dtRe.test(meta.adsets[meta.ads[id]?.as]?.dt || ''));
   const ads = [...new Set(pool.map(([, id]) => id))];
-  if (ads.length === 1) return { hit: { ad: ads[0] }, text, level: 'объявление' };
-  // один шаблон в нескольких объявлениях → поднимаемся до общего уровня
+  if (ads.length === 1) return { hit: { ad: ads[0] }, text, level: `объявление, крутилось ${d}${lag}` };
   const adsets = [...new Set(ads.map((id) => meta.ads[id].as))];
-  if (adsets.length === 1) return { hit: { adset: adsets[0] }, text, level: `аудитория (шаблон в ${ads.length} объявлениях)` };
+  if (adsets.length === 1) return { hit: { adset: adsets[0] }, text, level: `аудитория (шаблон в ${ads.length} объявлениях)${lag}` };
   const camps = [...new Set(ads.map((id) => meta.ads[id].c))];
-  if (camps.length === 1) return { hit: { campaign: camps[0] }, text, level: `кампания (шаблон в ${adsets.length} аудиториях)` };
+  if (camps.length === 1) return { hit: { campaign: camps[0] }, text, level: `кампания (шаблон в ${adsets.length} аудиториях)${lag}` };
+  // 4) шаблон в нескольких кампаниях, крутившихся в этот день → кампания с наибольшим расходом в день заявки
+  const byC = new Map(); ads.forEach((id) => byC.set(meta.ads[id].c, (byC.get(meta.ads[id].c) || 0) + spendOn(id, d) + spendOn(id, days[1]) * 0.5));
+  const top = [...byC].sort((x, y) => y[1] - x[1]);
+  if (top[0][1] > 0) return { hit: { campaign: top[0][0] }, text, level: `кампания с наибольшим расходом в день заявки (шаблон в ${camps.length} кампаниях — проверьте)` };
   return { hit: null, text, level: `шаблон в ${camps.length} кампаниях — кампанию не определить`, ambiguous: true };
 }
+const dayHasData = new Set(meta.rows.filter((r) => r[2] > 0).map((r) => r[0]));
+const adDaySpend = new Map(); for (const r of meta.rows) adDaySpend.set(`${r[1]}|${r[0]}`, (adDaySpend.get(`${r[1]}|${r[0]}`) || 0) + r[2]);
 const rowsAdDay = new Set(meta.rows.filter((r) => r[2] > 0).map((r) => `${r[1]}|${r[0]}`));
 const adsetDay = new Set(meta.rows.filter((r) => r[2] > 0).map((r) => `${meta.ads[r[1]]?.as}|${r[0]}`));
 // Шаблон из config (kommo.adGreetings) → активные в день заявки кампании переписок нужного языка (и услуги, если указана)
@@ -219,10 +236,19 @@ if (kommo.enabled) {
         chOverride = 17; vwhy = '⚠️ в лид-формах Meta нет заявки с таким Lead ID или телефоном';
       } else if (l.leadCheck === 'ok') { verify = 1; vwhy = '✅ Lead ID подтверждён Meta'; }
     }
+    // 0а) «Статистика» Kommo: Meta Ads ad ID / ad set ID / campaign ID — точнее шаблона
+    if (!hit && ![12, 13, 14].includes(l.ch)) {
+      for (const v of [l.statAd, l.statAdset, l.statCampaign]) {
+        if (v && index.has(norm(v))) { hit = index.get(norm(v)); how = 'Статистика Kommo (Meta Ads ID)'; verify = 1; vwhy = vwhy || '✅ ID рекламы Meta в «Статистике» Kommo'; break; }
+      }
+    }
     // 0б) Шаблон переписки из креатива Meta совпал с первым сообщением в чате
     if (!hit && !chOverride && ![12, 13, 14].includes(l.ch)) {
-      const t = adByTemplate(l.chat, l.d);
-      if (t) {
+      const t = adByTemplate(l.chat, l.d, l.origin);
+      if (t?.ambiguous) {
+        // шаблон есть, но дата/кампания не сходятся — не подтверждаем и не привязываем по шаблону
+        vwhy = `⚠️ ${t.level}`;
+      } else if (t) {
         hit = t.hit; how = `шаблон переписки «${t.text.slice(0, 40)}» → ${t.level}`;
         verify = 1; vwhy = '✅ текст шаблона из креатива Meta';
         if ((l.ch || 0) > 4 && ![11].includes(l.ch)) chOverride = l.origin === 'wa' ? 2 : l.origin === 'ig' ? 3 : 4;
@@ -292,7 +318,7 @@ if (kommo.enabled) {
     const inRange = kommo.leads.filter((l) => l.d >= meta.range.since && l.d <= meta.range.until);
     const chats = inRange.filter((l) => ['wa', 'ig', 'fb'].includes(l.origin));
     const withText = chats.filter((l) => l.chat?.length);
-    const byTpl = leads.filter((x) => /шаблон/.test(x[9])).length;
+    const byTpl = leads.filter((x) => /кампания по: шаблон/.test(x[9])).length;
     console.log(`💬 Сверка шаблонов: шаблонов из кабинета ${new Set(tplIndex.map((x) => x[0])).size}, из config ${(kc.classify?.adGreetings || []).length}; чатов WA/IG/FB ${chats.length}, из них с прочитанным текстом ${withText.length}; опознано по шаблону ${byTpl}`);
     if (chats.length && !withText.length) console.log('  ⚠️ Тексты чатов Kommo не прочитаны — сверка по шаблонам невозможна (нужен доступ «External chat history» у интеграции)');
     const fresh = chats.filter((l) => l.d >= addDays(meta.range.until, -2));

@@ -372,6 +372,37 @@ if (withLeadId.length && !META_TOKEN) {
   else console.log(`🆔 Lead ID → объявление: ${ok} из ${withLeadId.length}`);
 }
 
+// ---------- 6б. «Статистика» Kommo: Meta Ads ad ID / ad set ID / campaign ID → точная кампания
+{
+  const pick = (f, ...keys) => keys.map((k) => f[k]).find((v) => /^\d{6,}$/.test(String(v || '').trim()));
+  const withStat = leads.filter((l) => l.ch <= 4 || l.ch === CH.followup);
+  let n = 0;
+  for (const l of withStat) {
+    const f = l.fields || {};
+    l.statAd = pick(f, 'meta_ad_id', 'meta ads ad id') || null;
+    l.statAdset = pick(f, 'meta_adset_id', 'meta ads ad set id', 'meta ads adset id') || null;
+    l.statCampaign = pick(f, 'meta_campaign_id', 'meta ads campaign id') || null;
+    if (l.statAd || l.statAdset || l.statCampaign) n++;
+  }
+  // объявление может отсутствовать в статистике кабинета (нет показов в периоде) — узнаём его кампанию у Meta
+  const need = withStat.filter((l) => l.statAd && !l.statCampaign);
+  if (need.length && META_TOKEN) {
+    const V = process.env.META_API_VERSION || cfg.meta.apiVersion;
+    const cache = new Map();
+    for (const l of need) {
+      if (!cache.has(l.statAd)) {
+        try {
+          const b = await (await fetch(`https://graph.facebook.com/${V}/${l.statAd}?${new URLSearchParams({ fields: 'adset_id,campaign_id', access_token: META_TOKEN })}`)).json();
+          cache.set(l.statAd, b.error ? null : b);
+        } catch { cache.set(l.statAd, null); }
+      }
+      const b = cache.get(l.statAd);
+      if (b) { l.statAdset = l.statAdset || b.adset_id || null; l.statCampaign = b.campaign_id || null; }
+    }
+  }
+  console.log(`📊 «Статистика» Kommo (Meta Ads ad/ad set/campaign ID) есть у ${n} сделок`);
+}
+
 console.log('🧭 Источники сделок по итогам разбора:');
 const LABEL = { meta_likely: 'Возможно реклама (проверить)', followup: 'Переписка после заявки (тот же клиент)', test: 'Тестовые (исключены)', google: 'Google', comment: 'Комментарии Instagram (не лиды)', dup: 'Дубли (исключены)', meta_form: 'Meta · лид-форма', meta_wa: 'Meta · реклама → WhatsApp', meta_ig: 'Meta · реклама → Instagram', meta_other: 'Meta · реклама (прочее)', ig: 'Instagram Direct (органика)', wa: 'WhatsApp (органика)', fb: 'Facebook Messenger', tg: 'Telegram', site: 'Сайт', other: 'Другое' };
 Object.entries(counts).sort((a, b) => b[1] - a[1]).forEach(([k, n]) => console.log(`  ${LABEL[k]}: ${n}`));
