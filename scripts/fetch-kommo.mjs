@@ -11,7 +11,15 @@ const TOKEN = process.env.KOMMO_TOKEN;
 
 if (!DOMAIN || !TOKEN) {
   console.log('ℹ️ KOMMO_DOMAIN / KOMMO_TOKEN не заданы — пропускаю Kommo');
-  await writeJson('kommo.json', { enabled: false });
+  // Последние сделки: как разобраны (без текстов клиентов и телефонов)
+{
+  const NAME = Object.fromEntries(Object.entries(CH).map(([k, v]) => [v, k]));
+  const last = [...leads].sort((x, y) => (x.id < y.id ? 1 : -1)).slice(0, 12);
+  console.log('🧾 Последние сделки (номер · создана · чат · канал · почему):');
+  const raw = new Map(rawLeads.map((l) => [l.id, l.created_at]));
+  for (const l of last) console.log(`  #${l.id} · ${new Date((raw.get(l.id) || 0) * 1000).toLocaleString('ru-RU', { timeZone: cfg.timezone || 'Europe/Madrid', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} · ${l.origin || '—'} · ${NAME[l.ch] || l.ch} · ${String(l.why || '').replace(/«[^»]{25,}»/g, '«…»').slice(0, 110)}`);
+}
+await writeJson('kommo.json', { enabled: false });
   process.exit(0);
 }
 
