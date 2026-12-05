@@ -5,6 +5,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 import { ROOT, loadConfig, readJson, requireEnv, addDays } from './lib.mjs';
+import { analyze, previousInsights } from './ai.mjs';
 
 requireEnv('DASHBOARD_PASSWORD');
 const cfg = await loadConfig();
@@ -283,7 +284,9 @@ if (kommo.enabled) {
     const baseWhy = whyMeta || l.why || '';
     const why = [vwhy, verify && /признаков рекламы нет/.test(baseWhy) ? baseWhy.replace(/, признаков рекламы нет/, '') : baseWhy, hit && how ? `кампания по: ${how}` : null].filter(Boolean).join(' · ');
     // [дата, ad_id, adset_id, campaign_id, этап(0 новый,1 квал,2 продажа,3 отказ), сумма, id контакта, канал, id сделки, причина, этап в Kommo, сверено с Meta (1/0), id этапа]
-    leads.push([l.d, ad, adset, campaign, stageOf(l), l.price, l.contact || null, ch, l.id, why, l.statusName || '', verify, l.status]);
+    // путь по воронке: «Новые заявки → Обработка заявки (3 дек) → Отказ (5 дек)»
+    const path = l.path?.length ? [l.path[0][1] || null, ...l.path.map((m) => `${m[2]} (${m[0].slice(8, 10)}.${m[0].slice(5, 7)})`)].filter(Boolean).join(' → ') : '';
+    leads.push([l.d, ad, adset, campaign, stageOf(l), l.price, l.contact || null, ch, l.id, why, l.statusName || '', verify, l.status, path]);
   }
   { // диагностика шаблонов без текстов клиентов (логи Actions могут быть публичными)
     const inRange = kommo.leads.filter((l) => l.d >= meta.range.since && l.d <= meta.range.until);
@@ -320,6 +323,22 @@ const data = {
   recon: { access: LF.access, error: LF.error ? String(LF.error).slice(0, 200) : null,
     forms: LF.leads.filter((x) => !x.organic && x.d >= meta.range.since).map((x) => [x.d, x.ad, x.adset, x.campaign || meta.ads[x.ad]?.c || null, matchedLf.get(x.id) || null, x.id]) },
 };
+
+// --- Выводы Claude: новые раз в ai.everyHours часов (по умолчанию 24) или при ручном запуске, иначе берём прошлые с сайта
+if (cfg.ai?.enabled !== false) {
+  const every = cfg.ai?.everyHours ?? 24;
+  const manual = process.env.GITHUB_EVENT_NAME === 'workflow_dispatch' || process.env.FORCE_AI === '1';
+  const prev = await previousInsights(cfg);
+  const age = prev?.at ? (Date.now() - new Date(prev.at).getTime()) / 36e5 : Infinity;
+  if (prev && !prev.error && !manual && age < every) {
+    data.ai = prev; console.log(`🤖 Claude: выводы от ${prev.at} (${age.toFixed(1)} ч назад), новые — через ${(every - age).toFixed(1)} ч или при ручном запуске`);
+  } else {
+    const ai = await analyze(data, cfg);
+    if (ai.skip) { console.log(`🤖 Claude: пропуск — ${ai.skip}`); if (prev) data.ai = prev; }
+    else if (ai.error) { console.log(`🤖 Claude: ошибка — ${ai.error}`); data.ai = prev ? { ...prev, stale: ai.error } : { error: ai.error }; }
+    else { data.ai = ai; console.log(`🤖 Claude (${ai.model}): «${ai.headline}» · токены: вход ${ai.usage?.input_tokens}, выход ${ai.usage?.output_tokens}`); }
+  }
+}
 
 // --- Шифрование: gzip → AES-256-GCM, ключ из пароля через PBKDF2-SHA256
 const iter = 250000;

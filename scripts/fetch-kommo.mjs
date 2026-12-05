@@ -87,6 +87,7 @@ const leadIds = new Set(rawLeads.map((l) => l.id));
 
 // ---------- 2б. История этапов: через какие этапы сделка проходила (для «был или есть в колонке»)
 const passed = new Map(); // lead_id → Set(status_id)
+const moves = new Map(); // lead_id → [[время, из этапа, в этап]] — путь по воронке
 try {
   const ev = await pages('/events', { 'filter[type]': 'lead_status_changed', 'filter[entity]': 'lead', 'filter[created_at][from]': String(sinceTs) }, 'events', 600, '100');
   for (const e of ev) {
@@ -94,6 +95,8 @@ try {
     const set = passed.get(e.entity_id) || new Set();
     for (const v of [...(e.value_after || []), ...(e.value_before || [])]) if (v?.lead_status?.id) set.add(v.lead_status.id);
     passed.set(e.entity_id, set);
+    const from = e.value_before?.[0]?.lead_status?.id ?? null, to = e.value_after?.[0]?.lead_status?.id ?? null;
+    moves.set(e.entity_id, [...(moves.get(e.entity_id) || []), [e.created_at, from, to]]);
   }
   console.log(`🕓 Смен этапов за период: ${ev.length}`);
 } catch (e) {
@@ -265,7 +268,14 @@ for (const l of rawLeads) {
     statusName: statusNames[l.status_id] || '',
     // Квал: сейчас на квал-этапе или правее. Если вернули назад (в «Обработку» и т. п.) — не квал.
     // Если после квала ушёл в «Отказ» — остаётся квалом.
-    everQual: qualified.has(l.status_id) || (lostStages.has(l.status_id) && [...(passed.get(l.id) || [])].some((x) => qualified.has(x))),
+    // Отказ считается квалом, только если сделку закрыли прямо с квал-этапа (или правее).
+    // Был в квале, вернули в «Обработку», потом отказ → не квал.
+    everQual: qualified.has(l.status_id) || (lostStages.has(l.status_id) && (() => {
+      const mv = (moves.get(l.id) || []).sort((a, b) => a[0] - b[0]);
+      const toLost = [...mv].reverse().find((m) => lostStages.has(m[2]));
+      return toLost ? qualified.has(toLost[1]) : false;
+    })()),
+    path: (moves.get(l.id) || []).sort((a, b) => a[0] - b[0]).map((m) => [dateInTz(m[0] * 1000, tz), statusNames[m[1]] || '', statusNames[m[2]] || '']),
     lost: lostStages.has(l.status_id),
     everSale: saleStages.size ? [l.status_id, ...(passed.get(l.id) || [])].some((x) => saleStages.has(x)) : null,
     pipeline: l.pipeline_id,

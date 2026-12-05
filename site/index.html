@@ -440,7 +440,7 @@ html { background: var(--bg); }
     <!-- 07 УСТРОЙСТВА И МЕСТА КОНВЕРСИИ -->
     <section class="block" id="devBlock">
       <div class="eyebrow">07 / Устройства и места конверсии</div>
-      <h2 class="sec">Где и с чего приходят квал. лиды</h2>
+      <h2 class="sec">Устройства и плейсменты</h2>
       <p class="lead-txt">По выбранному периоду и фильтрам. Расход, показы и результаты — из Meta; лиды, квал и продажи — из Kommo (только сделки с рекламы Meta).</p>
       <div class="card">
         <div class="card-hd">
@@ -597,17 +597,21 @@ const MET = {
   link:   { l: 'Клики по ссылке', hint: 'Переходы по ссылке объявления: в WhatsApp, на сайт, в форму', f: () => fmt.int },
   ctr:    { l: 'CTR по ссылке', hint: 'Клики по ссылке ÷ показы. Только переходы (WhatsApp, сайт, форма), без лайков и открытия профиля', f: () => fmt.pct2, calc: (m) => div(m.link, m.impr), axis: () => fmt.pct },
   cpc:    { l: 'CPC по ссылке', hint: 'Расход ÷ клики по ссылке', f: () => fmt.money, calc: (m) => div(m.spend, m.link), low: 1 },
-  conv:   { l: 'Переписки', f: () => fmt.int },
-  cpconv: { l: 'Цена переписки', f: () => fmt.money, calc: (m) => div(m.spend, m.conv), low: 1 },
-  lead:   { l: 'Лиды (формы)', f: () => fmt.int },
-  cplead: { l: 'Цена лида', f: () => fmt.money, calc: (m) => div(m.spend, m.lead), low: 1 },
+  conv:   { l: 'Переписки (Meta)', hint: 'Начатые переписки по статистике Meta (WhatsApp, Messenger, Instagram Direct). Это не лиды', f: () => fmt.int },
+  cpconv: { l: 'Цена переписки (Meta)', f: () => fmt.money, calc: (m) => div(m.spend, m.conv), low: 1 },
+  lead:   { l: 'Лиды с лид-форм (Meta)', hint: 'Заявки из лид-форм по статистике Meta', f: () => fmt.int },
+  cplead: { l: 'Цена лида с лид-формы', f: () => fmt.money, calc: (m) => div(m.spend, m.lead), low: 1 },
   fol:    { l: 'Подписчики', f: () => fmt.int },
   cpfol:  { l: 'Цена подписчика', f: () => fmt.money, calc: (m) => div(m.spend, m.fol), low: 1 },
   sl:     { l: 'Лиды с сайта', hint: 'Заявки на сайте по пикселю Meta', f: () => fmt.int },
   cpsl:   { l: 'Цена лида с сайта', f: () => fmt.money, calc: (m) => div(m.spend, m.sl), low: 1 },
   pv:     { l: 'Посещения профиля IG', hint: 'Сколько раз открыли профиль Instagram после взаимодействия с рекламой', f: () => fmt.int },
   cppv:   { l: 'Цена посещения профиля', f: () => fmt.money, calc: (m) => div(m.spend, m.pv), low: 1 },
-  kl:     { l: 'Лиды CRM с рекламы', hint: 'Сделки Kommo, которые разбор определил как пришедшие с рекламы Meta (см. блок «Источники сделок»)', f: () => fmt.int, crm: 1 },
+  kla:    { l: 'Лиды CRM (лид-формы)', hint: 'Сделки Kommo с лид-форм Meta', f: () => fmt.int, crm: 1 },
+  cpkla:  { l: 'Цена лида CRM', hint: 'Расход кампаний с целью «Лид-форма» и «Сайт» ÷ сделки с лид-форм', f: () => fmt.money, calc: (m) => div(goalSpend(m, true), m.kla), low: 1, crm: 1 },
+  klc:    { l: 'Переписки CRM', hint: 'Сделки Kommo из переписок с рекламы: WhatsApp, Instagram Direct, Messenger', f: () => fmt.int, crm: 1 },
+  cpklc:  { l: 'Цена переписки CRM', hint: 'Расход кампаний переписок/вовлечённости (все, кроме «Лид-форма» и «Сайт») ÷ сделки из переписок', f: () => fmt.money, calc: (m) => div(goalSpend(m, false), m.klc), low: 1, crm: 1 },
+  kl:     { l: 'Все сделки CRM с рекламы', hint: 'Сделки Kommo, которые разбор определил как пришедшие с рекламы Meta (см. блок «Источники сделок»)', f: () => fmt.int, crm: 1 },
   kq:     { l: 'Квал. лиды', hint: 'Сделки, которые есть или были на этапе «Квалифицированный лид» или правее (даже если потом ушли в отказ)', f: () => fmt.int, crm: 1 },
   cpkq:   { l: 'Стоимость квал. лида', f: () => fmt.money, calc: (m) => div(m.spend, m.kq), low: 1, crm: 1 },
   kw:     { l: 'Продажи', hint: 'Сделки с рекламы Meta, которые есть или были на этапе «Пришёл в клинику» или правее', f: () => fmt.int, crm: 1 },
@@ -617,7 +621,7 @@ const MET = {
 };
 const val = (m, k) => (MET[k].calc ? MET[k].calc(m) : m[k]);
 const RESULT_UNIT = { conv: 'перепис.', lead: 'лидов', sl: 'лидов с сайта', link: 'кликов', fol: 'подпис.', clicks: 'кликов', impr: 'показов', pv: 'посещ.' };
-const z = () => ({ spend: 0, impr: 0, clicks: 0, link: 0, conv: 0, repl: 0, lead: 0, fol: 0, pv: 0, sl: 0, kl: 0, km: 0, ki: 0, kq: 0, kw: 0, kr: 0, cs: null });
+const z = () => ({ spend: 0, impr: 0, clicks: 0, link: 0, conv: 0, repl: 0, lead: 0, fol: 0, pv: 0, sl: 0, kla: 0, klc: 0, kl: 0, km: 0, ki: 0, kq: 0, kw: 0, kr: 0, cs: null });
 function mergeM(m, x) {
   for (const f in m) {
     if (f === 'cs') { if (x.cs) { m.cs ||= new Set(); x.cs.forEach((c) => m.cs.add(c)); } }
@@ -626,6 +630,13 @@ function mergeM(m, x) {
   }
 }
 // Цена продажи: расход ТОЛЬКО тех кампаний, из которых пришли продажи ÷ число этих продаж
+// Расход кампаний по типу: лидовые (лид-форма, сайт) или все остальные (переписки, вовлечённость…)
+const LEAD_GOALS = new Set(['LEADS', 'SITE']);
+function goalSpend(m, leadGoals) {
+  if (!m.cm) return null;
+  let s = 0; for (const c in m.cm) if (LEAD_GOALS.has(D.campaigns[c]?.goal) === leadGoals) s += m.cm[c];
+  return s;
+}
 function cpsOf(m) {
   if (!m.ck || !m.cm) return null;
   let spend = 0, sales = 0;
@@ -636,7 +647,7 @@ function addM(m, r, o, cid) { if (cid) { m.cm ||= {}; m.cm[cid] = (m.cm[cid] || 
 const CH_LABEL = { 1: 'Meta · лид-форма', 2: 'Meta · реклама → WhatsApp', 3: 'Meta · реклама → Instagram', 4: 'Meta · реклама → Messenger / прочее', 5: 'Instagram Direct (органика)', 6: 'WhatsApp (органика)', 7: 'Сайт', 8: 'Другое', 9: 'Facebook Messenger', 10: 'Telegram', 11: 'Google', 12: 'Комментарии Instagram (не лиды)', 13: 'Дубли (исключены)', 14: 'Тестовые (исключены)', 15: 'Возможно реклама (проверить)', 16: 'Переписка после заявки (тот же клиент)', 17: 'Реклама не подтверждена Meta (проверить)' };
 const EXCLUDED_CH = new Set([12, 13, 14, 16]);
 const isMetaLead = (l) => (l[7] || 1) <= 4;
-function addK(m, l) { if (l[4] === 2) { const c = leadCamp(l); if (c) { m.ck ||= {}; m.ck[c] = (m.ck[c] || 0) + 1; } } m.kl++; if (l[4] === 1 || l[4] === 2) m.kq++; if (l[4] === 2) { m.kw++; m.kr += l[5] || 0; if (l[6]) (m.cs ||= new Set()).add(l[6]); } }
+function addK(m, l) { if (l[4] === 2) { const c = leadCamp(l); if (c) { m.ck ||= {}; m.ck[c] = (m.ck[c] || 0) + 1; } } m.kl++; const q = l[4] === 1 || l[4] === 2; if ((l[7] || 1) === 1) m.kla++; else m.klc++; if (q) m.kq++; if (l[4] === 2) { m.kw++; m.kr += l[5] || 0; if (l[6]) (m.cs ||= new Set()).add(l[6]); } }
 // LTV: вся выручка клиента (все его оплаченные сделки за загруженный период) ÷ число клиентов, пришедших с рекламы
 let REV_BY_CONTACT = new Map();
 function ltvOf(m) {
@@ -860,7 +871,7 @@ function drawChart(el, { dates, series, type, fmtY, fmtV }) {
 /* =============== 01 сводка =============== */
 function kpiList() {
   const k = ['spend', 'impr', 'cpm', 'link', 'ctr', 'cpc', 'conv', 'cpconv', 'lead', 'cplead', 'sl', 'cpsl', 'fol', 'cpfol', 'pv', 'cppv'];
-  if (HAS_K()) k.push('kl', 'kq', 'cpkq', 'kw', 'cpkw', 'kr', 'ltv');
+  if (HAS_K()) k.push('kla', 'cpkla', 'klc', 'cpklc', 'kq', 'cpkq', 'kw', 'cpkw', 'kr', 'ltv');
   return k.filter((x) => MET[x]);
 }
 function renderKpis(cur, prev) {
@@ -884,9 +895,9 @@ function renderKpis(cur, prev) {
     h('div', { class: 'crm-off-t', text: 'Появятся после подключения Kommo: добавьте секреты KOMMO_DOMAIN и KOMMO_TOKEN' })));
 }
 
-const DEFAULT_COLS = ['spend', 'impr', 'cpm', 'link', 'ctr', 'cpc', 'conv', 'cpconv', 'lead', 'cplead', 'sl', 'cpsl', 'fol', 'pv', 'kl', 'kq', 'cpkq', 'kw', 'cpkw', 'ltv'];
-let COLS = (() => { try { const v = JSON.parse(localStorage.getItem('dim_cols')); if (Array.isArray(v) && v.length) return v; } catch {} return DEFAULT_COLS; })();
-const saveCols = () => { try { localStorage.setItem('dim_cols', JSON.stringify(COLS)); } catch {} };
+const DEFAULT_COLS = ['spend', 'impr', 'cpm', 'link', 'ctr', 'cpc', 'conv', 'cpconv', 'lead', 'cplead', 'sl', 'cpsl', 'fol', 'pv', 'kla', 'cpkla', 'klc', 'cpklc', 'kq', 'cpkq', 'kw', 'cpkw', 'ltv'];
+let COLS = (() => { try { const v = JSON.parse(localStorage.getItem('dim_cols2')); if (Array.isArray(v) && v.length) return v; } catch {} return DEFAULT_COLS; })();
+const saveCols = () => { try { localStorage.setItem('dim_cols2', JSON.stringify(COLS)); } catch {} };
 function dimCols(crm) {
   return Object.keys(MET).filter((k) => COLS.includes(k) && (!MET[k].crm || crm));
 }
@@ -1012,7 +1023,8 @@ function renderCharts(r) {
     const tipRows = () => [
       { name: M.l, color: col, value: M.f()(it.v) },
       { name: 'Расход', value: fmt.money(it.g.m.spend) }, { name: 'Показы', value: fmt.int(it.g.m.impr) },
-      { name: 'Переписки', value: fmt.int(it.g.m.conv) }, { name: 'Лиды', value: fmt.int(it.g.m.lead) }];
+      ...(MET.conv ? [{ name: 'Переписки (Meta)', value: fmt.int(it.g.m.conv) }] : []), { name: 'Лиды с лид-форм', value: fmt.int(it.g.m.lead) },
+      ...(HAS_K() ? [{ name: 'Лиды CRM (лид-формы)', value: fmt.int(it.g.m.kla) }, { name: 'Переписки CRM', value: fmt.int(it.g.m.klc) }] : [])];
     row.addEventListener('pointermove', (ev) => showTip(ev, label(it.g), tipRows()));
     row.addEventListener('pointerleave', hideTip);
     side.append(row);
@@ -1324,12 +1336,12 @@ function openModal(id, m) {
   if (typeL) img.append(h('span', { class: 'tag tg', text: typeL }));
   const goalR = D.goals[c?.goal]?.r;
   const keys = ['spend', 'impr', 'cpm', 'clicks', 'link', 'ctr', 'cpc'];
-  if (m.conv || goalR === 'conv') keys.push('conv', 'cpconv');
+  if (MET.conv && (m.conv || goalR === 'conv')) keys.push('conv', 'cpconv');
   if (m.lead || goalR === 'lead') keys.push('lead', 'cplead');
   if (m.sl || goalR === 'sl') keys.push('sl', 'cpsl');
   if (MET.fol) keys.push('fol');
   if (MET.pv) keys.push('pv');
-  if (HAS_K()) keys.push('kl', 'kq', 'kw', 'cpkw');
+  if (HAS_K()) keys.push('kla', 'klc', 'kq', 'kw', 'cpkw');
   let crmNote = null;
   if (HAS_K() && !m.kl && LAST?.adset?.[ad.as]?.kl) {
     const am = LAST.adset[ad.as];
@@ -1544,6 +1556,8 @@ function initDash() {
   // Подписчики: если Meta их не отдаёт — убираем отовсюду
   if (!(D.follows ?? false)) { delete MET.fol; delete MET.cpfol; }
   if (!(D.visits ?? false)) { delete MET.pv; delete MET.cppv; }
+  // Переписки Meta: если Meta их не отдаёт по кабинету — убираем, чтобы не путать с лидами (сделки из переписок — в «Переписки CRM»)
+  if (!D.rows.some((r) => r[6] > 0)) { delete MET.conv; delete MET.cpconv; }
   CUR = D.account.currency || 'EUR';
   $('#updated').textContent = `${D.account.name}\nОбновлено ${new Date(D.generatedAt).toLocaleString('ru-RU', { dateStyle: 'medium', timeStyle: 'short' })}`;
   $('#updated').style.whiteSpace = 'pre-line';

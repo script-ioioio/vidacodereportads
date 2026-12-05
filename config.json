@@ -231,5 +231,13 @@
     "saleRule": "stage",
     "saleFromStage": "пришел в клинику",
     "lostStagePattern": "(lost|cancel|отказ|отмен|no[ -]?show|не приш|закрыт|closed|declin|perdid|cancelad)"
+  },
+  "ai": {
+    "enabled": false,
+    "model": "claude-sonnet-5-5",
+    "everyHours": 24,
+    "maxTokens": 6000,
+    "extraInstructions": "",
+    "pagesUrl": ""
   }
 }
