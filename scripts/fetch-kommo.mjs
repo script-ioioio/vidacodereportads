@@ -90,6 +90,39 @@ for (const p of pipes?._embedded?.pipelines || []) {
 const leadParams = { with: 'contacts,source,loss_reason', 'filter[created_at][from]': String(sinceTs) };
 (K.pipelineIds || []).forEach((id, i) => { leadParams[`filter[pipeline_id][${i}]`] = String(id); });
 const rawLeads = await pages('/leads', leadParams, 'leads');
+// «Неразобранное» (Incoming leads): обычный список сделок Kommo их не отдаёт — запрашиваем отдельно
+{
+  const seen = new Set(rawLeads.map((l) => l.id));
+  let added = 0;
+  const unsortedSt = [];
+  for (const p of pipes?._embedded?.pipelines || []) {
+    if ((K.pipelineIds || []).length && !K.pipelineIds.includes(p.id)) continue;
+    for (const x of p._embedded?.statuses || []) if (x.type === 1 || /неразобран|incoming|unsorted/i.test(x.name)) unsortedSt.push([p.id, x.id]);
+  }
+  // а) сделки на этапе «Неразобранное» через фильтр по статусу
+  for (const [pid, sid] of unsortedSt) {
+    try {
+      const got = await pages('/leads', { with: leadParams.with, 'filter[created_at][from]': String(sinceTs), 'filter[statuses][0][pipeline_id]': String(pid), 'filter[statuses][0][status_id]': String(sid) }, 'leads', 20);
+      for (const l of got) if (!seen.has(l.id)) { seen.add(l.id); rawLeads.push(l); added++; }
+    } catch (e) { console.log(`  ⚠️ Неразобранное (этап ${sid}): ${e.message.slice(0, 120)}`); }
+  }
+  // б) заявки из API «Неразобранного» → их сделки по ID
+  try {
+    const uns = await pages('/leads/unsorted', { 'order[created_at]': 'desc' }, 'unsorted', 10);
+    for (const u of uns) {
+      if ((u.created_at || 0) < sinceTs) continue;
+      for (const ul of u._embedded?.leads || []) {
+        if (seen.has(ul.id)) continue;
+        seen.add(ul.id);
+        let l = null;
+        try { l = await get(`/leads/${ul.id}`, { with: leadParams.with }); } catch { /* нет доступа — соберём из заявки */ }
+        if (!l) l = { id: ul.id, name: ul.name || u.metadata?.source_name || 'Неразобранное', status_id: unsortedSt.find((x) => x[0] === u.pipeline_id)?.[1] || unsortedSt[0]?.[1], pipeline_id: u.pipeline_id, price: 0, created_at: u.created_at, custom_fields_values: ul.custom_fields_values || [], _embedded: { contacts: u._embedded?.contacts || [], tags: ul._embedded?.tags || [] } };
+        rawLeads.push(l); added++;
+      }
+    }
+  } catch (e) { console.log(`  ⚠️ API «Неразобранного»: ${e.message.slice(0, 120)}`); }
+  console.log(`📥 Из «Неразобранного» добавлено сделок: ${added}`);
+}
 console.log(`📦 Сделок за период: ${rawLeads.length}`);
 const newest = rawLeads.reduce((a, l) => (l.created_at > (a?.created_at || 0) ? l : a), null);
 if (newest) console.log(`🆕 Последняя сделка в Kommo: #${newest.id}, создана ${new Date(newest.created_at * 1000).toLocaleString('ru-RU', { timeZone: cfg.timezone || 'Europe/Madrid' })} (${cfg.timezone || 'Europe/Madrid'})`);
