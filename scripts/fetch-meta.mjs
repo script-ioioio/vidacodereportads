@@ -52,12 +52,14 @@ async function paged(u) {
 
 // Справочники: сначала списком через рёбра кабинета (/ads, /adsets, /campaigns, /adcreatives),
 // затем недостающие объекты (удалённые и т. п.) — по одному. Параметр ?ids= в API v26+ отключён.
+const ALL = {}; // все объекты ребра (и без показов) — для сопоставления ID из CRM
 async function fromEdge(edge, fields, need, extra = {}) {
   const out = {};
   const want = new Set(need);
   const tryList = async (params) => {
     const list = await paged(url(`${ACC}/${edge}`, { fields: `id,${fields}`, limit: '200', ...params }));
-    for (const o of list) if (want.has(o.id)) out[o.id] = o;
+    ALL[edge] = ALL[edge] || {};
+    for (const o of list) { ALL[edge][o.id] = o; if (want.has(o.id)) out[o.id] = o; }
   };
   try {
     await tryList(extra);
@@ -197,7 +199,7 @@ const adIds = Object.keys(idMap);
 const adsetIds = [...new Set(Object.values(idMap).map((m) => m.adset))];
 const campIds = [...new Set(Object.values(idMap).map((m) => m.campaign))];
 
-const adsRaw = await fromEdge('ads', 'name,effective_status,creative{id}', adIds, STATUS_PARAM);
+const adsRaw = await fromEdge('ads', 'name,effective_status,creative{id},adset_id,campaign_id', adIds, STATUS_PARAM);
 // Аудитория на уровне креатива (creative audience pairing): возраст/пол задаются в объявлении, а ад-сет остаётся 18–65
 const personas = {};
 try {
@@ -469,7 +471,14 @@ allTpl.slice(0, 30).forEach((t) => console.log(`  «${t.replace(/\s+/g, ' ').sli
 console.log('🔎 Типы действий в кабинете (для настройки config.json → meta):');
 console.log('   ' + [...seenActions].sort().join('\n   '));
 
+// Все объявления кабинета (в т. ч. без показов в периоде): ad → [ад-сет, кампания] — чтобы ID из «Статистики» Kommo всегда находился
+const adIndex = {};
+for (const [id, a] of Object.entries(ALL.ads || {})) if (a.campaign_id) adIndex[id] = [a.adset_id || null, a.campaign_id];
+for (const [id, a] of Object.entries(adsRaw)) if (a.campaign_id) adIndex[id] = [a.adset_id || null, a.campaign_id];
+console.log(`🗂️ Объявлений в кабинете для сопоставления с CRM: ${Object.keys(adIndex).length}`);
+
 await writeJson('meta.json', {
+  adIndex,
   account: { id: ACC, name: account.name, currency: account.currency, timezone: tz },
   range: { since, until },
   rows, demo, ads, adsets, campaigns,

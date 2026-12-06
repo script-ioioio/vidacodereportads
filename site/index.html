@@ -895,7 +895,7 @@ function kpiList() {
   const k = ['spend', 'impr', 'cpm', 'link', 'ctr', 'cpc', 'ctrall', 'cpcall'];
   // Лиды: из Meta (лид-формы, пиксель сайта) и из Kommo (сверяются). Переписки — только из Kommo
   k.push('lead', 'cplead', 'sl', 'cpsl');
-  if (HAS_K()) k.push('kll', 'klc', 'cpklc', 'kq', 'cpkq', 'kw', 'cpkw', 'kr', 'ltv');
+  if (HAS_K()) k.push('klc', 'cpklc', 'kll', 'kq', 'cpkq', 'kw', 'cpkw', 'kr', 'ltv');
   else k.push('conv', 'cpconv');
   k.push('fol', 'cpfol', 'pv', 'cppv');
   return k.filter((x) => MET[x]);
@@ -921,9 +921,9 @@ function renderKpis(cur, prev) {
     h('div', { class: 'crm-off-t', text: 'Появятся после подключения Kommo: добавьте секреты KOMMO_DOMAIN и KOMMO_TOKEN' })));
 }
 
-const DEFAULT_COLS = ['spend', 'impr', 'cpm', 'link', 'ctr', 'cpc', 'ctrall', 'cpcall', 'conv', 'cpconv', 'lead', 'cplead', 'sl', 'cpsl', 'fol', 'pv', 'kll', 'kla', 'kls', 'klc', 'cpklc', 'kq', 'cpkq', 'kw', 'cpkw', 'ltv'];
-let COLS = (() => { try { const v = JSON.parse(localStorage.getItem('dim_cols6')); if (Array.isArray(v) && v.length) return v; } catch {} return DEFAULT_COLS; })();
-const saveCols = () => { try { localStorage.setItem('dim_cols6', JSON.stringify(COLS)); } catch {} };
+const DEFAULT_COLS = ['spend', 'impr', 'cpm', 'link', 'ctr', 'cpc', 'ctrall', 'cpcall', 'conv', 'cpconv', 'lead', 'cplead', 'sl', 'cpsl', 'fol', 'pv', 'kla', 'kls', 'klc', 'cpklc', 'kll', 'kq', 'cpkq', 'kw', 'cpkw', 'ltv'];
+let COLS = (() => { try { const v = JSON.parse(localStorage.getItem('dim_cols7')); if (Array.isArray(v) && v.length) return v; } catch {} return DEFAULT_COLS; })();
+const saveCols = () => { try { localStorage.setItem('dim_cols7', JSON.stringify(COLS)); } catch {} };
 function dimCols(crm) {
   return Object.keys(MET).filter((k) => COLS.includes(k) && (!MET[k].crm || crm));
 }

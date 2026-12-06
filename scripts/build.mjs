@@ -53,6 +53,10 @@ const put = (key, val) => { const k = norm(key); if (k && !index.has(k)) index.s
 for (const [id, a] of Object.entries(meta.ads)) { put(id, { ad: id }); put(a.n, { ad: id }); }
 for (const [id, a] of Object.entries(meta.adsets)) { put(id, { adset: id }); put(a.n, { adset: id }); }
 for (const [id, c] of Object.entries(meta.campaigns)) { put(id, { campaign: id }); put(c.n, { campaign: id }); }
+// объявления без показов в периоде (из полного списка кабинета): ID → его аудитория или кампания
+for (const [id, [as, c]] of Object.entries(meta.adIndex || {})) {
+  if (meta.adsets[as]) put(id, { adset: as }); else if (meta.campaigns[c]) put(id, { campaign: c });
+}
 
 const kc = cfg.kommo;
 const QUAL = new Set([...(kommo.qualified || []), ...(kc.qualifiedStatusIds || [])].map(Number));
