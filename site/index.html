@@ -1200,9 +1200,15 @@ function renderSources() {
   }
   const all = z(); for (const [ch, m] of rows) if (!EXCLUDED_CH.has(ch)) mergeM(all, m);
   const metaM = z(); for (const [ch, m] of rows) if (ch <= 4) mergeM(metaM, m);
-  t.tFoot.append(h('tr', {}, h('td', { class: 'dimc', text: `С рекламы Meta: ${fmt.int(metaM.kl)} из ${fmt.int(all.kl)}` }), h('td', { class: 'num', text: fmt.int(all.kl) }), h('td'),
-    h('td', { class: 'num', text: fmt.int(all.kq) }), h('td', { class: 'num', text: fmt.int(all.kw) }), h('td', { class: 'num', text: fmt.pct(div(all.kw, all.kl)) }),
-    h('td', { class: 'num', text: fmt.money0(all.kr) }), h('td', { class: 'num', text: fmt.money0(ltvOf(all)) })));
+  // итоги: отдельно «с рекламы Meta» (именно эти цифры идут в сводку) и «все каналы» для сравнения
+  const footRow = (label, m, strong) => {
+    const tr = h('tr', {}, h('td', { class: 'dimc' }, strong ? h('b', { text: label }) : label), h('td', { class: 'num', text: fmt.int(m.kl) }), h('td', { class: 'num', text: fmt.pct(m.kl / total) }),
+      h('td', { class: 'num', text: fmt.int(m.kq) }), h('td', { class: 'num', text: fmt.int(m.kw) }), h('td', { class: 'num', text: fmt.pct(div(m.kw, m.kl)) }),
+      h('td', { class: 'num', text: fmt.money0(m.kr) }), h('td', { class: 'num', text: fmt.money0(ltvOf(m)) }));
+    if (!strong) tr.style.opacity = '.6';
+    return tr;
+  };
+  t.tFoot.append(footRow('Итого с рекламы Meta (в сводке)', metaM, true), footRow('Все каналы, включая органику', all, false));
 
   // список сделок
   let list = inRange.filter((l) => (SRC.ch === 'all' || (SRC.ch === 'meta' ? isMetaLead(l) : String(l[7] || 1) === SRC.ch)) &&
@@ -1310,7 +1316,7 @@ function showPipeList(row, stage, arr) {
     dt.tBodies[0].append(h('tr', {}, h('td', { class: 'l nw', text: fmt.date(l[0]) }), h('td', { class: 'l nw' }, link),
       h('td', { class: 'l nw', text: l[11] === 1 ? '✅ Meta' : '· не сверено' }),
       h('td', { class: 'l', text: [D.adsets[l[2]]?.n, D.ads[l[1]]?.n].filter(Boolean).join(' · ') || '—' }),
-      h('td', { class: 'why', text: (l[13] || 'истории смен этапа нет') + (l[4] === 1 && /отказ|lost|cancel/i.test(l[10] || '') ? ' · квал: закрыт в отказ с квал-этапа' : '') }),
+      h('td', { class: 'why', text: l[13] || 'истории смен этапа нет' }),
       h('td', { class: 'why', text: l[9] || '—' }), h('td', { class: 'num', text: l[5] ? fmt.money0(l[5]) : '—' })));
   }
   $('#pipeList').scrollIntoView({ behavior: 'smooth', block: 'nearest' });

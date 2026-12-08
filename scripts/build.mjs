@@ -369,7 +369,7 @@ if (kommo.enabled) {
     // [дата, ad_id, adset_id, campaign_id, этап(0 новый,1 квал,2 продажа,3 отказ), сумма, id контакта, канал, id сделки, причина, этап в Kommo, сверено с Meta (1/0), id этапа]
     // путь по воронке: «Новые заявки → Обработка заявки (3 дек) → Отказ (5 дек)»
     const path = l.path?.length ? [l.path[0][1] || null, ...l.path.map((m) => `${m[2]} (${m[0].slice(8, 10)}.${m[0].slice(5, 7)})`)].filter(Boolean).join(' → ') : '';
-    leads.push([l.d, ad, adset, campaign, stageOf(l), l.price, l.contact || null, ch, l.id, why, l.statusName || '', verify, l.status, path]);
+    leads.push([l.d, ad, adset, campaign, stageOf(l), l.price, l.contact || null, ch, l.id, why, l.statusName || '', verify, l.status, path + (l.qualWhy ? ` · ✓ квал: ${l.qualWhy}` : '')]);
   }
   { // диагностика шаблонов без текстов клиентов (логи Actions могут быть публичными)
     const inRange = kommo.leads.filter((l) => l.d >= meta.range.since && l.d <= meta.range.until);

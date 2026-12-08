@@ -11,15 +11,7 @@ const TOKEN = process.env.KOMMO_TOKEN;
 
 if (!DOMAIN || !TOKEN) {
   console.log('ℹ️ KOMMO_DOMAIN / KOMMO_TOKEN не заданы — пропускаю Kommo');
-  // Последние сделки: как разобраны (без текстов клиентов и телефонов)
-{
-  const NAME = Object.fromEntries(Object.entries(CH).map(([k, v]) => [v, k]));
-  const last = [...leads].sort((x, y) => (x.id < y.id ? 1 : -1)).slice(0, 12);
-  console.log('🧾 Последние сделки (номер · создана · чат · канал · почему):');
-  const raw = new Map(rawLeads.map((l) => [l.id, l.created_at]));
-  for (const l of last) console.log(`  #${l.id} · ${new Date((raw.get(l.id) || 0) * 1000).toLocaleString('ru-RU', { timeZone: cfg.timezone || 'Europe/Madrid', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} · ${l.origin || '—'} · ${NAME[l.ch] || l.ch} · ${String(l.why || '').replace(/«[^»]{25,}»/g, '«…»').slice(0, 110)}`);
-}
-await writeJson('kommo.json', { enabled: false });
+  await writeJson('kommo.json', { enabled: false });
   process.exit(0);
 }
 
@@ -451,5 +443,27 @@ console.log('🔖 Теги:'); [...tagCount].sort((a, b) => b[1] - a[1]).slice(0
 console.log('📥 Источники Kommo:'); [...srcCount].sort((a, b) => b[1] - a[1]).slice(0, 30).forEach(([t, n]) => console.log(`  ${t}: ${n}`));
 console.log('🏷️ Поля сделок:'); [...fieldNames].sort().forEach((f) => console.log(`  ${f}`));
 
+// Отказы, засчитанные как квал: на каком квал-этапе были до отказа (для проверки)
+{
+  const lostQ = leads.filter((l) => l.lost && l.everQual && l.ch <= 4);
+  console.log(`🔎 Отказы, засчитанные квалом: ${lostQ.length} (квал, только если ДО отказа сделка была на ✓-этапе)`);
+  for (const l of lostQ) {
+    const mv = (moves.get(l.id) || []).sort((a, b) => a[0] - b[0]);
+    const q = mv.find((m) => qualified.has(m[2]));
+    l.qualWhy = q ? `был на «${statusNames[q[2]]}» ${dateInTz(q[0] * 1000, tz)}, потом отказ` : 'квал без истории этапов';
+    console.log(`  #${l.id} · ${l.qualWhy} · путь: ${mv.map((m) => statusNames[m[2]] || m[2]).join(' → ') || 'истории нет'}`);
+  }
+}
+// Свежие сделки (3 дня): как разобраны — без текстов клиентов и телефонов
+{
+  const NAME = Object.fromEntries(Object.entries(CH).map(([k, v]) => [v, k]));
+  const raw = new Map(rawLeads.map((l) => [l.id, l.created_at]));
+  const from = Date.now() / 1000 - 3 * 86400;
+  const fresh = [...leads].filter((l) => (raw.get(l.id) || 0) >= from).sort((x, y) => (raw.get(y.id) || 0) - (raw.get(x.id) || 0));
+  const cnt = {}; fresh.forEach((l) => { const k = NAME[l.ch] || l.ch; cnt[k] = (cnt[k] || 0) + 1; });
+  console.log(`🧾 Сделки за 3 дня: ${fresh.length} · ${Object.entries(cnt).map(([k, v]) => `${k}: ${v}`).join(', ')}`);
+  console.log('   номер · создана · этап · чат · текст прочитан · ID из «Статистики» · канал · почему');
+  for (const l of fresh) console.log(`  #${l.id} · ${new Date((raw.get(l.id) || 0) * 1000).toLocaleString('ru-RU', { timeZone: cfg.timezone || 'Europe/Madrid', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} · ${(l.statusName || '').slice(0, 18)} · ${l.origin || '—'} · ${l.chat?.length ? 'да' : 'нет'} · ${l.statAd || l.statCampaign ? 'да' : 'нет'} · ${NAME[l.ch] || l.ch} · ${String(l.why || '').replace(/«[^»]{25,}»/g, '«…»').slice(0, 100)}`);
+}
 await writeJson('kommo.json', { enabled: true, domain: DOMAIN, statusNames, qualified: [...qualified], saleStages: [...saleStages], lostStages: [...lostStages], stages: stageList, leads, newest: newest ? newest.created_at * 1000 : null, fetchedAt: Date.now() });
 console.log(`✅ Kommo: ${leads.length} сделок разобрано`);
