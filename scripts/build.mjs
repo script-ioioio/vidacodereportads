@@ -41,6 +41,55 @@ function parseName(name, objective) {
 }
 for (const c of Object.values(meta.campaigns)) Object.assign(c, parseName(c.n, c.o));
 
+// --- Услуга по креативу и группе объявлений: креатив → группа → кампания.
+// Кампании-«контейнеры» (PROMOTION, PROMO, АКЦИИ…): услуга берётся из названия креатива («BTX», «PRP | ES | VIDEO», «NAD+ reels 2»),
+// если там нет — из названия группы. В остальных кампаниях креатив/группа переопределяют услугу, только если в названии есть известная услуга.
+const CONTAINER = new RegExp(N.containerServices || '^(PROMOTIONS?|PROMOS?|PROMOCION(ES)?|АКЦИИ|АКЦИЯ|OFFERS?|MIX)$', 'i');
+const NOT_SVC = new RegExp(N.notServiceTokens || '^(EN|ENG|ENGLISH|ES|ESP|SPA|RU|RUS|CA|CAT|VIDEO|VID|STATIC|STATICA|IMG|IMAGE|PHOTO|FOTO|REELS?|STORIES|STORY|CAROUSEL|КАРУСЕЛЬ|UGC|ВИДЕО|СТАТИКА|ФОТО|COPY|КОПИЯ|V\d+|#?\d+|NEW|НОВОЕ|AD|ОБЪЯВЛЕНИЕ|TEST\s*\d*|ТЕСТ\s*\d*|\d{1,2}\.\d{1,2}(\.\d{2,4})?)$', 'i');
+const isContainer = (c) => !!c && String(c.svc).split(' · ').some((x) => CONTAINER.test(x.trim()));
+const SVC_KNOWN = new Set([
+  ...Object.values(meta.campaigns).flatMap((c) => String(c.svc).split(' · ')).filter((x) => x && x !== N.noService && !CONTAINER.test(x)),
+  ...(N.services || []),
+]);
+const svcKey = (x) => ` ${String(x).toUpperCase().replace(/Ё/g, 'Е').replace(/[^A-ZА-Я0-9+]+/g, ' ').trim()} `;
+const known = () => [...SVC_KNOWN].sort((a, b) => b.length - a.length);
+function knownIn(name) {
+  const br = String(name || '').match(/\[([^\]]{2,60})\]/);
+  if (br) return br[1].trim();
+  const k = svcKey(name);
+  return known().find((x) => k.includes(svcKey(x))) || null;
+}
+// первая «смысловая» часть названия: «BTX | ES | VIDEO» → BTX, «PRP video 2» → PRP; дефолтные «Новое объявление…» — пропуск
+function firstToken(name) {
+  const n = String(name || '').trim();
+  if (!n || /^(новое|новая|new)\b|объявлени|группа объявлений|ad set|^копия/i.test(n)) return null;
+  const parts = n.includes(N.separator) ? n.split(N.separator) : n.split(/[\s_\-–—]+/);
+  const t = parts.map((x) => x.trim()).find((x) => x && !NOT_SVC.test(x) && !ign.some((r) => r.test(x)));
+  return t ? t.toUpperCase() : null;
+}
+// сначала собираем услуги из креативов кампаний-контейнеров — они становятся «известными» и для остальных кампаний
+for (const a of Object.values(meta.ads)) {
+  if (isContainer(meta.campaigns[a.c])) { const t = knownIn(a.n) || firstToken(a.n); if (t) SVC_KNOWN.add(t); }
+}
+const svcOf = (name, container) => knownIn(name) || (container ? firstToken(name) : null);
+// группы обычно названы по аудитории («ALL - без интересов») — в них услугу берём, только если она известна или в [скобках]
+for (const a of Object.values(meta.adsets)) a.svc = svcOf(a.n, false) || meta.campaigns[a.c]?.svc || N.noService;
+for (const a of Object.values(meta.ads)) {
+  const cont = isContainer(meta.campaigns[a.c]);
+  a.svc = svcOf(a.n, cont) || meta.adsets[a.as]?.svc || meta.campaigns[a.c]?.svc || N.noService;
+}
+for (const [cid, c] of Object.entries(meta.campaigns)) {
+  const s = [...new Set(Object.values(meta.ads).filter((a) => a.c === cid).map((a) => a.svc))];
+  c.svcs = s.length ? s : [c.svc];
+}
+{
+  const split = Object.values(meta.campaigns).filter((c) => c.svcs.length > 1 || c.svcs[0] !== c.svc);
+  if (split.length) {
+    console.log('🏷️ Услуги из групп объявлений и креативов:');
+    for (const c of split) console.log(`  ${c.n.slice(0, 70)} → ${c.svcs.join(', ')}`);
+  }
+}
+
 // --- Лиды с сайта считаем только в кампаниях с целью SITE (в остальных пиксельные события — не заявки с сайта)
 const isSite = (cid) => meta.campaigns[cid]?.goal === 'SITE';
 for (const r of meta.rows) if (!isSite(meta.ads[r[1]]?.c)) r[11] = 0;
@@ -84,8 +133,9 @@ for (const r of meta.rows) {
 }
 function campBySvc(svc, d, ch, lang) {
   const want = ch === 1 ? ['LEADS'] : ch === 2 || ch === 3 ? ['MESSAGE'] : null;
-  let cands = Object.entries(meta.campaigns).filter(([, c]) => norm(c.svc) === norm(svc) && (!want || want.includes(c.goal)));
-  if (!cands.length) cands = Object.entries(meta.campaigns).filter(([, c]) => norm(c.svc) === norm(svc));
+  const hasSvc = (c) => (c.svcs || [c.svc]).some((x) => norm(x) === norm(svc));
+  let cands = Object.entries(meta.campaigns).filter(([, c]) => hasSvc(c) && (!want || want.includes(c.goal)));
+  if (!cands.length) cands = Object.entries(meta.campaigns).filter(([, c]) => hasSvc(c));
   // язык из названия сделки (ES/ENG/RU) → предпочитаем кампании, где есть аудитория с этим языком
   if (lang) { const withLang = cands.filter(([id]) => adsetByLang(id, lang)); if (withLang.length) cands = withLang; }
   // крутились в день заявки или в предыдущие 2 дня
@@ -100,18 +150,21 @@ const L_ES = ['es', 'esp', 'spa', 'spanish', 'espanol', 'español', 'castellano'
 const L_EN = ['en', 'eng', 'english', 'ingles', 'inglés', 'англ', 'английский'];
 const L_RU = ['ru', 'rus', 'russian', 'ruso', 'рус', 'русский'];
 const LANG = { es: L_ES, esp: L_ES, en: L_EN, eng: L_EN, english: L_EN, ru: L_RU, rus: L_RU };
-function adsetByLang(campaign, lang) {
-  if (!lang) return null;
+function adsetByLang(campaign, lang, svc) {
+  let sets = Object.entries(meta.adsets).filter(([, a]) => a.c === campaign);
+  // в кампании с несколькими услугами/акциями — сначала группы этой услуги
+  if (svc) { const bySvc = sets.filter(([, a]) => norm(a.svc) === norm(svc)); if (bySvc.length) sets = bySvc; else if (!lang) return null; }
+  if (!lang) return sets.length === 1 && svc ? sets[0][0] : null;
   const keys = LANG[norm(lang)] || [norm(lang)];
-  const hit = Object.entries(meta.adsets).find(([, a]) => a.c === campaign && norm(a.n).split(/[^a-zа-я0-9+]+/i).some((w) => keys.includes(w)));
-  return hit?.[0] || null;
+  const hit = sets.find(([, a]) => norm(a.n).split(/[^a-zа-я0-9+]+/i).some((w) => keys.includes(w)));
+  return hit?.[0] || (svc && sets.length === 1 ? sets[0][0] : null);
 }
 
 let attributed = 0;
 const leads = [];
 // Длинные названия (≥ 8 символов) и ID ищем и как подстроку в текстах примечаний и переписок
 const longKeys = [...index.keys()].filter((k) => k.length >= 8).sort((a, b) => b.length - a.length);
-const svcCamp = (svc) => Object.entries(meta.campaigns).find(([, c]) => norm(c.svc) === norm(svc))?.[0] || null;
+const svcCamp = (svc) => Object.entries(meta.campaigns).find(([, c]) => (c.svcs || [c.svc]).some((x) => norm(x) === norm(svc)))?.[0] || null;
 // --- Шаблоны переписки из креативов → объявления
 const tnorm = (x) => String(x || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const tplIndex = []; // [нормализованный текст, ad_id]
@@ -161,7 +214,7 @@ function campByGreeting(g, d, origin) {
   const goal = g.goal || null; // цель не важна: шаблоны бывают и в «Вовлечённости», и в «Переписках»
   const keys = g.lang ? (LANG[norm(g.lang)] || [norm(g.lang)]) : null;
   const langOk = (as) => !keys || norm(meta.adsets[as]?.n || '').split(/[^a-zа-яñé0-9+]+/i).some((w) => keys.includes(w));
-  const campOk = (c) => c && (!goal || c.goal === goal) && (!g.service || norm(c.svc) === norm(g.service));
+  const campOk = (c) => c && (!goal || c.goal === goal) && (!g.service || (c.svcs || [c.svc]).some((x) => norm(x) === norm(g.service)));
   // объявления подходящих кампаний: [ad, adset, campaign, переписки по дням]
   const conv = new Map();
   for (const r of meta.rows) {
@@ -290,7 +343,7 @@ if (kommo.enabled) {
       const c = campBySvc(svc, l.d, l.ch, l.lang);
       if (c === 'inactive') { chOverride = 17; vwhy = `⚠️ в день заявки (${l.d}) кампании услуги «${svc}» не крутились`; }
       else if (c) {
-        const as = adsetByLang(c, l.lang);
+        const as = adsetByLang(c, l.lang, svc);
         hit = as ? { adset: as } : { campaign: c };
         how = `услуга «${svc}»${as ? ` + язык ${l.lang}` : ''} из названия сделки`;
       }

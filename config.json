@@ -91,7 +91,8 @@
       "OUTCOME_SALES": "SALES",
       "CONVERSIONS": "SALES"
     },
-    "audience": "^(OPEN|BROAD|ШИРОКАЯ|LAL.*|LOOKALIKE.*|INTERESTS?.*|RETARGET.*|RT|ADV\\+?|ADVANTAGE\\+? AUDIENCE)$"
+    "audience": "^(OPEN|BROAD|ШИРОКАЯ|LAL.*|LOOKALIKE.*|INTERESTS?.*|RETARGET.*|RT|ADV\\+?|ADVANTAGE\\+? AUDIENCE)$",
+    "services": []
   },
   "kommo": {
     "pipelineIds": [],

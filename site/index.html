@@ -696,9 +696,14 @@ const S = {
 };
 const goalLabel = (k) => D.goals[k]?.l || k;
 
-function passCamp(cid, ign) {
+// Услуга: креатив → группа объявлений → кампания (одна кампания может вести несколько услуг/акций)
+const svcAd = (id) => D.ads[id]?.svc || D.adsets[D.ads[id]?.as]?.svc || D.campaigns[D.ads[id]?.c]?.svc;
+const svcLead = (l) => (l[1] && D.ads[l[1]] ? svcAd(l[1]) : null) || (l[2] && D.adsets[l[2]]?.svc) || D.campaigns[l[3] || D.adsets[l[2]]?.c]?.svc || null;
+const svcsOf = (c) => c.svcs || [c.svc];
+function passCamp(cid, ign, svc) {
   const c = D.campaigns[cid]; if (!c) return false;
-  if (S.svc !== 'all' && !ign?.svc && c.svc !== S.svc) return false;
+  // svc передан — проверяем услугу строки (креатива/сделки); нет — кампания подходит, если ведёт эту услугу
+  if (S.svc !== 'all' && !ign?.svc && (svc != null ? svc !== S.svc : !svcsOf(c).includes(S.svc))) return false;
   if (S.goal !== 'all' && !ign?.goal && c.goal !== S.goal) return false;
   return true;
 }
@@ -710,7 +715,7 @@ function compute(from, to, full = true) {
   const g = (o, k) => (o[k] ||= z());
   for (const r of D.rows) {
     if (r[0] < from || r[0] > to) continue;
-    const a = D.ads[r[1]]; if (!a || !passCamp(a.c)) continue;
+    const a = D.ads[r[1]]; if (!a || !passCamp(a.c, null, svcAd(r[1]))) continue;
     addM(tot, r, 2, a.c);
     if (!full) continue;
     addM(g(day, r[0]), r, 2, a.c); addM(g(camp, a.c), r, 2, a.c); addM(g(adset, a.as), r, 2, a.c); addM(g(ad, r[1]), r, 2, a.c);
@@ -718,7 +723,7 @@ function compute(from, to, full = true) {
   if (HAS_K()) for (const l of D.kommo.leads) {
     if (l[0] < from || l[0] > to || !isMetaLead(l)) continue;
     const c = leadCamp(l);
-    if (c ? !passCamp(c) : filtersOn()) continue;
+    if (c ? !passCamp(c, null, svcLead(l)) : filtersOn()) continue;
     addK(tot, l);
     if (!full) continue;
     addK(g(day, l[0]), l);
@@ -767,18 +772,18 @@ function aggregate(dims, from, to, withDay = false, ign = null) {
     if (!g) { g = { parts, m: z(), day: {} }; groups.set(key, g); }
     return withDay ? [g.m, (g.day[d] ||= z())] : [g.m];
   };
-  const campVal = (dim, cid) => { const c = D.campaigns[cid]; return (c && DIM[dim].get(c)) || '— не указано'; };
+  const campVal = (dim, cid, svc) => { if (dim === 'svc' && svc) return svc; const c = D.campaigns[cid]; return (c && DIM[dim].get(c)) || '— не указано'; };
   if (src === 'rows') {
     for (const r of D.rows) {
       if (r[0] < from || r[0] > to) continue;
-      const a = D.ads[r[1]]; if (!a || !passCamp(a.c, ign)) continue;
-      for (const m of put(dims.map((d) => campVal(d, a.c)), r[0])) addM(m, r, 2, a.c);
+      const a = D.ads[r[1]], sv = svcAd(r[1]); if (!a || !passCamp(a.c, ign, sv)) continue;
+      for (const m of put(dims.map((d) => campVal(d, a.c, sv)), r[0])) addM(m, r, 2, a.c);
     }
     if (HAS_K()) for (const l of D.kommo.leads) {
       if (l[0] < from || l[0] > to || !isMetaLead(l)) continue;
-      const c = leadCamp(l);
-      if (!c || !passCamp(c, ign)) continue; // сделки без кампании в разбивку не попадают
-      const parts = dims.map((d) => campVal(d, c));
+      const c = leadCamp(l), sv = svcLead(l);
+      if (!c || !passCamp(c, ign, sv)) continue; // сделки без кампании в разбивку не попадают
+      const parts = dims.map((d) => campVal(d, c, sv));
       for (const m of put(parts, l[0])) addK(m, l);
     }
   } else if (hasDemo(src)) {
@@ -1112,7 +1117,7 @@ function renderTree(r) {
   $('#treeLead').textContent = `${camps.length} ${plural(camps.length, 'кампания', 'кампании', 'кампаний')} · раскрывайте: увидите аудитории, дальше креативы`;
   for (const cid of camps) {
     const c = D.campaigns[cid], open = S.openC.has(cid);
-    const tags = h('div', { class: 'meta' }, h('span', { class: 'tag', text: c.svc }), h('span', { class: 'tag', text: goalLabel(c.goal) }), [c.aud, c.plat, c.bud, c.dev].filter(Boolean).join(' · '));
+    const tags = h('div', { class: 'meta' }, ...svcsOf(c).map((x) => h('span', { class: 'tag', text: x })), h('span', { class: 'tag', text: goalLabel(c.goal) }), [c.aud, c.plat, c.bud, c.dev].filter(Boolean).join(' · '));
     const row = h('div', { class: 'tree-row' + (open ? ' open' : ''), role: 'button', tabindex: 0, 'aria-expanded': String(open) },
       h('span', { class: 'caret' }, caretSvg()), statusDot(c.s), h('div', { class: 't-name' }, h('div', { class: 'nm', text: c.n, title: c.n }), tags), metricsBox(cid, r.camp[cid]));
     const toggle = () => { open ? S.openC.delete(cid) : S.openC.add(cid); renderTree(r); };
@@ -1122,6 +1127,7 @@ function renderTree(r) {
     const asList = (asByC[cid] || []).filter((as) => {
       const a = D.adsets[as];
       if (act && !isActive(a.s)) return false;
+      if (S.svc !== 'all' && a.svc !== S.svc && !(adsByAs[as] || []).some((id) => svcAd(id) === S.svc)) return false;
       return !q || c.n.toLowerCase().includes(q) || a.n.toLowerCase().includes(q) || (adsByAs[as] || []).some(matchAd);
     }).sort(sorter(r.adset, () => cid));
     if (!asList.length) box.append(h('div', { class: 'panel', text: 'Нет аудиторий с показами за период' }));
@@ -1129,7 +1135,7 @@ function renderTree(r) {
       const a = D.adsets[as], aopen = S.openA.has(as);
       const arow = h('div', { class: 'tree-row lvl2' + (aopen ? ' open' : ''), role: 'button', tabindex: 0, 'aria-expanded': String(aopen) },
         h('span', { class: 'caret' }, caretSvg()), statusDot(a.s),
-        h('div', { class: 't-name' }, h('div', { class: 'nm', text: a.n, title: a.n }), h('div', { class: 'meta', text: audShort(a.tg) })),
+        h('div', { class: 't-name' }, h('div', { class: 'nm', text: a.n, title: a.n }), h('div', { class: 'meta' }, svcsOf(c).length > 1 || a.svc !== c.svc ? h('span', { class: 'tag', text: a.svc }) : null, audShort(a.tg))),
         metricsBox(cid, r.adset[as]));
       const t2 = () => { aopen ? S.openA.delete(as) : S.openA.add(as); renderTree(r); };
       arow.addEventListener('click', t2); arow.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); t2(); } });
@@ -1140,7 +1146,7 @@ function renderTree(r) {
       for (const [k, v] of a.tg || []) aud.append(h('div', {}, h('span', { text: k }), v));
       if (a.b) aud.append(h('div', {}, h('span', { text: 'Бюджет ад-сета' }), a.b));
       panel.append(h('div', { class: 'eyebrow', style: 'margin-bottom:10px', text: 'Настройки аудитории' }), aud);
-      const ads = (adsByAs[as] || []).filter((id) => (!act || isActive(D.ads[id].s)) && (!q || c.n.toLowerCase().includes(q) || a.n.toLowerCase().includes(q) || matchAd(id)))
+      const ads = (adsByAs[as] || []).filter((id) => (!act || isActive(D.ads[id].s)) && (S.svc === 'all' || svcAd(id) === S.svc) && (!q || c.n.toLowerCase().includes(q) || a.n.toLowerCase().includes(q) || matchAd(id)))
         .sort((x, y) => r.ad[y].spend - r.ad[x].spend);
       panel.append(h('div', { class: 'eyebrow', style: 'margin:4px 0 10px', text: `Креативы · ${ads.length}` }));
       const chips = h('div', { class: 'chips' });
@@ -1235,7 +1241,7 @@ function pipeKey(l) {
   if (PIPE.dim === 'camp') return c;
   if (PIPE.dim === 'adset') return l[2] || '__c' + c;
   if (PIPE.dim === 'ad') return l[1] || (l[2] ? '__a' + l[2] : '__c' + c);
-  if (PIPE.dim === 'svc') return D.campaigns[c]?.svc || '—';
+  if (PIPE.dim === 'svc') return svcLead(l) || '—';
   if (PIPE.dim === 'goal') return goalLabel(D.campaigns[c]?.goal);
 }
 function pipeLabel(k) {
@@ -1248,7 +1254,7 @@ function renderPipe() {
   const block = $('#pipeBlock');
   if (!HAS_K() || !D.kommo.stages?.length) { block.classList.toggle('hidden', !HAS_K()); if (HAS_K()) $('#pipeNote').textContent = 'Этапы воронки появятся после следующей выгрузки'; return; }
   block.classList.remove('hidden');
-  const leads = D.kommo.leads.filter((l) => l[0] >= S.from && l[0] <= S.to && isMetaLead(l) && (leadCamp(l) ? passCamp(leadCamp(l)) : !filtersOn()));
+  const leads = D.kommo.leads.filter((l) => l[0] >= S.from && l[0] <= S.to && isMetaLead(l) && (leadCamp(l) ? passCamp(leadCamp(l), null, svcLead(l)) : !filtersOn()));
   // воронки, где есть сделки с рекламы
   const pipes = [...new Map(D.kommo.stages.map((x) => [x[2], x[5] || `Воронка ${x[2]}`])).entries()];
   const used = new Set(leads.map((l) => D.kommo.stages.find((x) => x[0] === l[12])?.[2]).filter(Boolean));
@@ -1470,7 +1476,7 @@ function renderDev() {
   const crmC = new Map();
   if (crm) for (const l of D.kommo.leads) {
     if (l[0] < from || l[0] > to || !isMetaLead(l)) continue;
-    const c = leadCamp(l); if (c ? !passCamp(c) : filtersOn()) continue;
+    const c = leadCamp(l); if (c ? !passCamp(c, null, svcLead(l)) : filtersOn()) continue;
     const add = (x) => { x.kl++; if (l[4] === 1 || l[4] === 2) x.kq++; if (l[4] === 2) { x.kw++; x.kr += l[5] || 0; } };
     const k = c || '__none';
     if (!crmC.has(k)) crmC.set(k, { kl: 0, kq: 0, kw: 0, kr: 0, pl: new Map() });
@@ -1482,7 +1488,7 @@ function renderDev() {
   if (DEV.dim === 'place') {
     // Точно из CRM: канал сделки. Расход кампании делим между местами пропорционально её сделкам — оценка.
     const spendC = new Map();
-    for (const r of D.rows) { if (r[0] < from || r[0] > to) continue; const a = D.ads[r[1]]; if (!a || !passCamp(a.c)) continue; const x = spendC.get(a.c) || { spend: 0, impr: 0, link: 0, res: 0 }; x.spend += r[2]; x.impr += r[3]; x.link += r[5]; x.res += r[6] + r[8] + (r[11] || 0); spendC.set(a.c, x); }
+    for (const r of D.rows) { if (r[0] < from || r[0] > to) continue; const a = D.ads[r[1]]; if (!a || !passCamp(a.c, null, svcAd(r[1]))) continue; const x = spendC.get(a.c) || { spend: 0, impr: 0, link: 0, res: 0 }; x.spend += r[2]; x.impr += r[3]; x.link += r[5]; x.res += r[6] + r[8] + (r[11] || 0); spendC.set(a.c, x); }
     for (const cc of crmC.values()) for (const [pk, v] of cc.pl) { const x = row(pk); x.kl += v.kl; x.kq += v.kq; x.kw += v.kw; x.kr += v.kr; }
     for (const [c, sp] of spendC) {
       const cc = crmC.get(c);
@@ -1610,7 +1616,7 @@ function initDash() {
   $('#updated').textContent = `${D.account.name}\nОбновлено ${dt(D.generatedAt)}` + (D.kommo?.newest ? ` · последняя сделка Kommo: ${dt(D.kommo.newest)}` : '')
     + (D.account.tz ? `\nДни по часовому поясу кабинета Meta: ${D.account.tz}` : '');
   $('#updated').style.whiteSpace = 'pre-line';
-  const svcs = [...new Set(Object.values(D.campaigns).map((c) => c.svc))].sort((a, b) => a.localeCompare(b));
+  const svcs = [...new Set([...Object.values(D.campaigns).flatMap(svcsOf), ...Object.values(D.ads).map((a) => a.svc).filter(Boolean)])].sort((a, b) => a.localeCompare(b));
   fillSelect($('#fSvc'), [['all', 'Все услуги'], ...svcs.map((x) => [x, x])], S.svc);
   const goalsUsed = new Set(Object.values(D.campaigns).map((c) => c.goal));
   const goalOpts = [...goalsUsed].map((g) => [g, goalLabel(g)])
