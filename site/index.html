@@ -335,6 +335,9 @@ html { background: var(--bg); }
 .ai-pr.mid { color: var(--s2); border-color: color-mix(in srgb, var(--s2) 45%, transparent); }
 .ai-verdict { font-size: 12px; font-weight: 600; white-space: nowrap; }
 .ai-meta { font-size: 12px; color: var(--text-3); }
+.qm { display: inline-block; margin-left: 4px; font-size: 11px; font-weight: 600; color: var(--good); vertical-align: super; }
+.qbadge { font-size: 12px; font-weight: 600; white-space: nowrap; }
+.qbadge.q { color: var(--good); } .qbadge.ql { color: var(--s2); } .qbadge.s { color: var(--good); }
 </style>
 </head>
 <body>
@@ -1169,6 +1172,11 @@ const plural = (n, a, b, c) => { const m10 = n % 10, m100 = n % 100; return m10 
 
 /* =============== 04 источники сделок =============== */
 const STAGE_LABEL = ['В работе', 'Квалифицирован', 'Продажа', 'Отказ'];
+// Был ли лид в квале: «✓ квал» — сейчас на квал-этапе; «✓ был в квале → отказ» — дошёл до квала и потом ушёл в отказ
+const isLostNow = (l) => { const st = (D.kommo?.stages || []).find((x) => x[0] === l[12]); return st ? st[4] === 'l' : /отказ|lost|cancel/i.test(l[10] || ''); };
+const qualState = (l) => (l[4] === 2 ? 's' : l[4] === 1 ? (isLostNow(l) ? 'ql' : 'q') : '');
+const QUAL_TXT = { s: '💰 продажа', q: '✓ квал', ql: '✓ был в квале → отказ', '': '—' };
+const qualBadge = (l) => h('span', { class: 'qbadge ' + qualState(l), text: QUAL_TXT[qualState(l)], title: qualState(l) === 'ql' ? 'Сделка доходила до квал-этапа, потом ушла в отказ — засчитана в квал. лиды' : '' });
 const chColor = (ch) => (ch <= 4 ? css('--s1') : ch === 17 ? css('--bad') : ch === 15 ? css('--s2') : ch === 5 ? css('--s3') : ch === 6 ? css('--s4') : ch === 11 ? css('--s2') : css('--s-other'));
 const SRC = { ch: 'meta', attr: 'all', limit: 50 };
 function renderSources() {
@@ -1216,7 +1224,7 @@ function renderSources() {
   list.sort((a, b) => (a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : 0));
   $('#srcCount').textContent = `${fmt.int(list.length)} ${plural(list.length, 'сделка', 'сделки', 'сделок')}`;
   const dt = $('#dealTbl'); dt.tHead.textContent = ''; dt.tBodies[0].textContent = '';
-  dt.tHead.append(h('tr', {}, ['Дата', 'Сделка', 'Проверка', 'Канал', 'Почему так решено', 'Кампания', 'Этап', 'Сумма'].map((x, i) => h('th', { style: i < 7 ? 'text-align:left' : null, text: x }))));
+  dt.tHead.append(h('tr', {}, ['Дата', 'Сделка', 'Проверка', 'Канал', 'Почему так решено', 'Кампания', 'Этап', 'Квал', 'Сумма'].map((x, i) => h('th', { style: i < 8 ? 'text-align:left' : null, text: x }))));
   for (const l of list.slice(0, SRC.limit)) {
     const camp = leadCamp(l), dot = h('span', { class: 'chdot' }); dot.style.background = chColor(l[7] || 1);
     const link = D.kommo.domain && l[8] ? h('a', { href: `https://${D.kommo.domain}/leads/detail/${l[8]}`, target: '_blank', rel: 'noopener', text: `#${l[8]} ↗` }) : (l[8] ? `#${l[8]}` : '—');
@@ -1225,7 +1233,7 @@ function renderSources() {
       h('td', { class: 'l nw', title: 'Сверка с лид-формами и кабинетом Meta', text: l[11] === 1 ? '✅ Meta' : l[7] === 17 ? '⚠️ нет в Meta' : l[7] === 14 ? '🧪 тест' : isMetaLead(l) ? '· не сверено' : '—' }),
       h('td', { class: 'l' }, dot, CH_LABEL[l[7] || 1] || ''), h('td', { class: 'why', text: l[9] || '—' }),
       h('td', { class: 'l', text: camp ? D.campaigns[camp]?.n || camp : (isMetaLead(l) ? 'не привязана' : '—') }),
-      h('td', { class: 'l', text: l[10] || STAGE_LABEL[l[4]] || '' }), h('td', { class: 'num', text: l[5] ? fmt.money0(l[5]) : '—' })));
+      h('td', { class: 'l', text: l[10] || STAGE_LABEL[l[4]] || '' }), h('td', { class: 'l' }, isMetaLead(l) ? qualBadge(l) : '—'), h('td', { class: 'num', text: l[5] ? fmt.money0(l[5]) : '—' })));
   }
   if (!list.length) dt.tBodies[0].append(h('tr', {}, h('td', { colspan: 8, style: 'text-align:left;color:var(--text-3)', text: 'Нет сделок под выбранные условия' })));
   $('#dealMore').classList.toggle('hidden', list.length <= SRC.limit);
@@ -1293,7 +1301,8 @@ function renderPipe() {
         const a = 0.12 + 0.5 * (arr.length / max);
         const col = x[4] === 'l' ? 'var(--bad)' : x[4] === 's' ? 'var(--good)' : 'var(--s1)';
         const sp = h('span', { class: 'heat num', text: arr.length }); sp.style.background = `color-mix(in srgb, ${col} ${Math.round(a * 100)}%, transparent)`;
-        const td = h('td', { class: 'num cell' + (PIPE.cell === `${k}|${x[0]}` ? ' on' : ''), title: `${pipeLabel(k)} → ${x[1]}` }, sp);
+        const wasQ = x[4] === 'l' ? arr.filter((l) => l[4] === 1 || l[4] === 2).length : 0;
+        const td = h('td', { class: 'num cell' + (PIPE.cell === `${k}|${x[0]}` ? ' on' : ''), title: `${pipeLabel(k)} → ${x[1]}` + (wasQ ? ` · из них ${wasQ} были в квале (засчитаны в квал. лиды)` : '') }, sp, wasQ ? h('span', { class: 'qm', text: `✓${wasQ}` }) : null);
         td.addEventListener('click', () => { PIPE.cell = PIPE.cell === `${k}|${x[0]}` ? null : `${k}|${x[0]}`; renderPipe(); showPipeList(k === '__none' ? 'Без кампании' : pipeLabel(k), x[1], arr); });
         return td;
       }),
@@ -1302,7 +1311,7 @@ function renderPipe() {
   if (!rows.length) t.tBodies[0].append(h('tr', {}, h('td', { colspan: stages.length + 4, style: 'text-align:left;color:var(--text-3)', text: 'Нет сделок с рекламы за период' })));
   t.tFoot.append(h('tr', {}, h('td', { class: 'dimc', text: 'Итого' }), stages.map((x) => h('td', { class: 'num', text: fmt.int(totals.get(x[0]) || 0) })),
     h('td', { class: 'num', text: fmt.int(grand) }), h('td', { class: 'num', text: fmt.pct(div(gq, grand)) }), h('td', { class: 'num', text: fmt.pct(div(gs, grand)) })));
-  $('#pipeNote').textContent = 'Цвет колонки: зелёный — квал, тёмно-зелёный — продажа, красный — отказ' + (noStage ? ` · ${noStage} сделок без этапа (обновите выгрузку)` : '');
+  $('#pipeNote').textContent = 'Цвет колонки: зелёный — квал, тёмно-зелёный — продажа, красный — отказ · ✓N в отказе — сколько из них были в квале' + (noStage ? ` · ${noStage} сделок без этапа (обновите выгрузку)` : '');
   if (!PIPE.cell) $('#pipeList').classList.add('hidden');
 }
 function showPipeList(row, stage, arr) {
@@ -1310,10 +1319,10 @@ function showPipeList(row, stage, arr) {
   $('#pipeList').classList.remove('hidden');
   $('#pipeListTitle').textContent = `${row} → ${stage}: ${arr.length} ${plural(arr.length, 'сделка', 'сделки', 'сделок')}`;
   const dt = $('#pipeDeals'); dt.tHead.textContent = ''; dt.tBodies[0].textContent = '';
-  dt.tHead.append(h('tr', {}, ['Дата', 'Сделка', 'Проверка', 'Аудитория / объявление', 'Путь по воронке', 'Почему с рекламы', 'Бюджет'].map((x, i) => h('th', { style: i < 6 ? 'text-align:left' : null, text: x }))));
+  dt.tHead.append(h('tr', {}, ['Дата', 'Сделка', 'Квал', 'Проверка', 'Аудитория / объявление', 'Путь по воронке', 'Почему с рекламы', 'Бюджет'].map((x, i) => h('th', { style: i < 7 ? 'text-align:left' : null, text: x }))));
   for (const l of [...arr].sort((a, b) => (a[0] < b[0] ? 1 : -1))) {
     const link = D.kommo.domain ? h('a', { href: `https://${D.kommo.domain}/leads/detail/${l[8]}`, target: '_blank', rel: 'noopener', text: `#${l[8]} ↗` }) : `#${l[8]}`;
-    dt.tBodies[0].append(h('tr', {}, h('td', { class: 'l nw', text: fmt.date(l[0]) }), h('td', { class: 'l nw' }, link),
+    dt.tBodies[0].append(h('tr', {}, h('td', { class: 'l nw', text: fmt.date(l[0]) }), h('td', { class: 'l nw' }, link), h('td', { class: 'l' }, qualBadge(l)),
       h('td', { class: 'l nw', text: l[11] === 1 ? '✅ Meta' : '· не сверено' }),
       h('td', { class: 'l', text: [D.adsets[l[2]]?.n, D.ads[l[1]]?.n].filter(Boolean).join(' · ') || '—' }),
       h('td', { class: 'why', text: l[13] || 'истории смен этапа нет' }),

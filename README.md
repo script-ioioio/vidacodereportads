@@ -177,6 +177,18 @@ GitHub Actions (каждые 3 ч) ──► Meta Marketing API ─┐
 
 ---
 
+## Точное обновление каждые 3 часа (внешний таймер)
+Расписание GitHub Actions (`schedule`) не гарантирует время: в часы нагрузки запуски задерживаются на 30–90 минут, а иногда пропускаются. Чтобы обновление шло строго по времени, запускайте workflow внешним таймером:
+1. GitHub → аватар → **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**. Название `dashboard-cron`, срок — максимальный, **Repository access: Only select repositories** → ваш репозиторий, **Permissions → Repository → Actions: Read and write**. Скопируйте токен.
+2. [cron-job.org](https://cron-job.org) → бесплатная регистрация → **Create cronjob**:
+   * URL: `https://api.github.com/repos/<логин>/<репозиторий>/actions/workflows/dashboard.yml/dispatches`
+   * Schedule: каждые 3 часа (или Custom → `0 */3 * * *`)
+   * **Advanced → Request method: POST**
+   * Headers: `Authorization: Bearer <токен>`, `Accept: application/vnd.github+json`, `X-GitHub-Api-Version: 2022-11-28`
+   * Request body: `{"ref":"main"}`
+3. **Test run** → в GitHub Actions должен появиться запуск с пометкой `workflow_dispatch`. Ответ cron-job.org `204` = всё ок.
+Расписание в workflow можно оставить как запасное — два запуска подряд не помешают (стоит очередь `concurrency`).
+
 ## Частые вопросы
 
 * **Сменить пароль:** обновите секрет `DASHBOARD_PASSWORD` и запустите workflow вручную.
