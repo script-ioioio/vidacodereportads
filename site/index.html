@@ -210,14 +210,17 @@ section.block { margin-bottom: 56px; }
 .tag { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 99px; background: var(--cream); color: #3b474e; margin-right: 4px; font-weight: 500; }
 .t-m { display: flex; gap: 18px; align-items: baseline; font-size: 14px; white-space: nowrap; }
 .t-m .r b { font-weight: 700; } .t-m .r span { color: var(--text-2); }
-.t-m .mu { color: var(--text-2); }
+.t-m .mu { color: var(--text-2); min-width: 72px; text-align: right; }
+.t-m .r { min-width: 170px; text-align: right; }
 .t-m .c { min-width: 64px; text-align: right; }
+.t-m .q { min-width: 70px; text-align: right; color: var(--text-2); } .t-m .q b { color: var(--good); font-weight: 700; }
 .panel { padding: 16px 20px 20px 56px; background: var(--surface-3); border-bottom: 1px solid var(--line); }
 .aud { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px 20px; margin-bottom: 16px; }
 .aud div { font-size: 13px; } .aud span { display: block; font-size: 11px; color: var(--text-3); text-transform: uppercase; letter-spacing: .06em; }
 .chips { display: flex; flex-wrap: wrap; gap: 10px; }
 .chip { min-width: 0; display: flex; align-items: center; gap: 12px; padding: 7px 14px 7px 7px; border-radius: 12px; border: 1px solid var(--line-2); background: var(--surface); cursor: pointer; max-width: min(460px, 100%); text-align: left; }
 .chip:hover { border-color: var(--sage); }
+.chip .cq { flex: none; margin-left: auto; padding-left: 8px; font-size: 13px; color: var(--text-2); white-space: nowrap; } .chip .cq b { color: var(--good); font-weight: 700; }
 .chip .th { width: 44px; height: 44px; border-radius: 8px; background: var(--surface-2) center / cover no-repeat; flex: none; }
 .chip .tx { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .chip .tx b { font-weight: 700; }
@@ -1080,7 +1083,8 @@ function metricsBox(cid, m) {
   return h('div', { class: 't-m' },
     h('span', { class: 'num mu', text: fmt.money(m.spend) }),
     h('span', { class: 'r' }, h('b', { class: 'num', text: fmt.int(r.n) }), h('span', { text: ' ' + r.unit })),
-    h('span', { class: 'num c', title: r.costLabel, text: fmt.money(r.cost) }));
+    h('span', { class: 'num c', title: r.costLabel, text: fmt.money(r.cost) }),
+    HAS_K() ? h('span', { class: 'q', title: 'Квал. лиды из Kommo (с рекламы Meta, привязанные к этой кампании / аудитории)' }, h('b', { class: 'num', text: fmt.int(m.kq || 0) }), ' квал') : null);
 }
 function statusDot(st) { const c = STATUS[st]?.[1]; return h('span', { class: 'dot ' + (c || ''), title: STATUS[st]?.[0] || st }); }
 const AUD_SHORT = ['Возраст/пол по креативам', 'Возраст (рекомендация)', 'Возраст', 'Пол (рекомендация)', 'Пол', 'Гео', 'Интересы (рекомендация)', 'Интересы', 'Аудитории (рекомендация)', 'Аудитории'];
@@ -1159,7 +1163,8 @@ function renderTree(r) {
         const ad = D.ads[id], res = resultOf(cid, r.ad[id]);
         const th = h('div', { class: 'th' }); if (ad.th) th.style.backgroundImage = `url("${String(ad.th).replace(/"/g, '%22')}")`;
         const chip = h('button', { class: 'chip', type: 'button', title: ad.n }, th,
-          h('div', { class: 'tx' }, statusDot(ad.s), ' ', ad.n, ad.pa ? ` · 👤 ${ad.pa}` : '', ' · ', h('b', { class: 'num', text: fmt.int(res.n) }), ` ${res.unit} · `, h('span', { class: 'num', text: fmt.money(res.cost) })));
+          h('div', { class: 'tx' }, statusDot(ad.s), ' ', ad.n, ad.pa ? ` · 👤 ${ad.pa}` : '', ' · ', h('b', { class: 'num', text: fmt.int(res.n) }), ` ${res.unit} · `, h('span', { class: 'num', text: fmt.money(res.cost) })),
+          HAS_K() ? h('span', { class: 'cq', title: 'Квал. лиды из Kommo по этому креативу' }, h('b', { class: 'num', text: fmt.int(r.ad[id].kq || 0) }), ' квал') : null);
         chip.addEventListener('click', (e) => { e.stopPropagation(); openModal(id, r.ad[id]); });
         chips.append(chip);
       }
