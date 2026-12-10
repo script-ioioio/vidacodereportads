@@ -282,7 +282,9 @@ section.block { margin-bottom: 56px; }
   .hbar { grid-template-columns: minmax(110px, 1.4fr) minmax(50px, 1fr) auto; }
   #treeQ { width: 100% !important; }
   .tree-row { grid-template-columns: 22px 10px minmax(0, 1fr); padding: 12px 14px; gap: 8px; }
-  .tree-row .t-m { grid-column: 3; gap: 12px; font-size: 13px; }
+  .tree-row .t-m { grid-column: 3; gap: 4px 14px; font-size: 13px; flex-wrap: wrap; white-space: normal; }
+  .tree-row .t-m > span { min-width: 0 !important; text-align: left !important; white-space: nowrap; }
+  .chip { max-width: 100%; } .chips { flex-direction: column; } .chip .tx { white-space: normal; }
   .tree-row.lvl2 { padding-left: 24px; } .panel { padding: 14px 14px 16px 24px; }
   .aud { grid-template-columns: 1fr 1fr; gap: 8px 12px; }
   .chip { width: 100%; } .chip .tx { white-space: normal; }
@@ -341,6 +343,24 @@ html { background: var(--bg); }
 .qm { display: inline-block; margin-left: 4px; font-size: 11px; font-weight: 600; color: var(--good); vertical-align: super; }
 .qbadge { font-size: 12px; font-weight: 600; white-space: nowrap; }
 .qbadge.q { color: var(--good); } .qbadge.ql { color: var(--s2); } .qbadge.s { color: var(--good); }
+/* ===== Капелька-талисман ===== */
+#drop { position: fixed; right: 18px; bottom: 18px; z-index: 60; width: 92px; height: 112px; perspective: 400px; user-select: none; }
+#drop.hidden { display: none; }
+#drop .body { width: 100%; height: 100%; transform-style: preserve-3d; animation: dropBob 3.2s ease-in-out infinite; transition: transform .25s ease; cursor: grab; }
+#drop svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 10px 14px rgba(21,39,49,.25)); }
+#drop .squish { animation: dropSquish .45s ease; transform-origin: 50% 100%; }
+#drop .lid { transform-origin: center; transform-box: fill-box; animation: dropBlink 4.6s infinite; }
+#drop .x { position: absolute; top: -4px; right: -4px; width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--line-2); background: var(--surface); color: var(--text-2); font-size: 12px; line-height: 20px; text-align: center; cursor: pointer; opacity: 0; transition: opacity .2s; }
+#drop:hover .x, #drop:focus-within .x { opacity: 1; }
+#drop .say { position: absolute; right: 70px; bottom: 84px; width: max-content; max-width: 230px; padding: 9px 12px; border-radius: 14px 14px 4px 14px; background: var(--surface); border: 1px solid var(--line-2); color: var(--heading); font-size: 13px; line-height: 1.35; box-shadow: 0 10px 30px rgba(0,0,0,.12); opacity: 0; transform: translateY(6px) scale(.96); transition: opacity .2s, transform .2s; pointer-events: none; }
+#drop .say.on { opacity: 1; transform: none; }
+#dropBack { position: fixed; right: 18px; bottom: 18px; z-index: 60; width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--line-2); background: var(--surface); font-size: 18px; cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,.12); }
+#dropBack.hidden { display: none; }
+@keyframes dropBob { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-6px) } }
+@keyframes dropSquish { 0% { transform: scale(1,1) } 30% { transform: scale(1.12,.86) } 60% { transform: scale(.94,1.08) } 100% { transform: scale(1,1) } }
+@keyframes dropBlink { 0%,93%,100% { transform: scaleY(1) } 96% { transform: scaleY(.1) } }
+@media (max-width: 860px) { #drop { width: 62px; height: 76px; right: 10px; bottom: 10px; } #drop .say { right: 48px; bottom: 58px; max-width: 200px; font-size: 12px; } #drop .x { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { #drop .body, #drop .lid { animation: none; } }
 </style>
 </head>
 <body>
@@ -689,7 +709,10 @@ async function decrypt(enc, password) {
   const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64(enc.salt), iterations: enc.iter, hash: 'SHA-256' },
     base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
   const buf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(enc.iv) }, key, b64(enc.ct));
-  return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
+  if (typeof DecompressionStream === 'function') return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
+  // старые iOS/Safari без DecompressionStream — распаковка библиотекой fflate
+  const { gunzipSync, strFromU8 } = await import('https://cdn.jsdelivr.net/npm/fflate@0.8.2/esm/browser.js');
+  return JSON.parse(strFromU8(gunzipSync(new Uint8Array(buf))));
 }
 
 /* =============== состояние =============== */
@@ -1079,8 +1102,8 @@ function resultOf(cid, m) {
   return { n, unit: RESULT_UNIT[k] || '', cost: k === 'impr' ? div(m.spend * 1000, m.impr) : div(m.spend, n), costLabel: k === 'impr' ? 'CPM' : 'за результат' };
 }
 function metricsBox(cid, m) {
-  const r = resultOf(cid, m);
-  return h('div', { class: 't-m' },
+  const r = resultOf(cid, m), [mood, say] = dropMoodFor(m);
+  return h('div', { class: 't-m', 'data-mood': mood, 'data-say': say || '' },
     h('span', { class: 'num mu', text: fmt.money(m.spend) }),
     h('span', { class: 'r' }, h('b', { class: 'num', text: fmt.int(r.n) }), h('span', { text: ' ' + r.unit })),
     h('span', { class: 'num c', title: r.costLabel, text: fmt.money(r.cost) }),
@@ -1096,6 +1119,7 @@ const audShort = (tg) => {
 };
 
 function renderTree(r) {
+  { let sp = 0, kq = 0; for (const m of Object.values(r.camp || {})) { sp += leadSpend(m) ?? 0; kq += m.kq || 0; } DROP.avg = kq ? sp / kq : null; }
   const q = S.tq.toLowerCase(), act = S.st === 'active';
   const matchAd = (id) => { const a = D.ads[id]; return (!act || isActive(a.s)) && (!q || a.n.toLowerCase().includes(q)); };
   const adsByAs = {}; Object.keys(r.ad).forEach((id) => { const a = D.ads[id]; if (a) (adsByAs[a.as] ||= []).push(id); });
@@ -1162,7 +1186,8 @@ function renderTree(r) {
       for (const id of ads) {
         const ad = D.ads[id], res = resultOf(cid, r.ad[id]);
         const th = h('div', { class: 'th' }); if (ad.th) th.style.backgroundImage = `url("${String(ad.th).replace(/"/g, '%22')}")`;
-        const chip = h('button', { class: 'chip', type: 'button', title: ad.n }, th,
+        const [mood, say] = dropMoodFor(r.ad[id]);
+        const chip = h('button', { class: 'chip', type: 'button', title: ad.n, 'data-mood': mood, 'data-say': say || '' }, th,
           h('div', { class: 'tx' }, statusDot(ad.s), ' ', ad.n, ad.pa ? ` · 👤 ${ad.pa}` : '', ' · ', h('b', { class: 'num', text: fmt.int(res.n) }), ` ${res.unit} · `, h('span', { class: 'num', text: fmt.money(res.cost) })),
           HAS_K() ? h('span', { class: 'cq', title: 'Квал. лиды из Kommo по этому креативу' }, h('b', { class: 'num', text: fmt.int(r.ad[id].kq || 0) }), ' квал') : null);
         chip.addEventListener('click', (e) => { e.stopPropagation(); openModal(id, r.ad[id]); });
@@ -1581,6 +1606,113 @@ function renderDev() {
   $('#devNote').textContent = note;
 }
 
+/* =============== Капелька: реагирует на результат под курсором =============== */
+const DROP = { mood: 'neutral', t: null };
+const DROP_FACE = {
+  // глаза (lid — веко для моргания), брови, рот, румянец, слеза
+  happy: { eyes: '<path d="M33 70 Q38 63 43 70" /><path d="M57 70 Q62 63 67 70" />', mouth: '<path d="M38 82 Q50 96 62 82 Q50 88 38 82Z" fill="#152731" />', cheeks: 1 },
+  wow: { eyes: '<g class="lid"><ellipse class="pp" cx="38" cy="69" rx="5" ry="6.5" fill="#152731"/><ellipse class="pp" cx="62" cy="69" rx="5" ry="6.5" fill="#152731"/></g>', mouth: '<ellipse cx="50" cy="88" rx="6" ry="7.5" fill="#152731" />', cheeks: 1, brows: '<path d="M31 58 Q38 53 45 57" /><path d="M55 57 Q62 53 69 58" />' },
+  sad: { eyes: '<g class="lid"><ellipse class="pp" cx="38" cy="71" rx="4" ry="4.6" fill="#152731"/><ellipse class="pp" cx="62" cy="71" rx="4" ry="4.6" fill="#152731"/></g>', mouth: '<path d="M40 91 Q50 82 60 91" />', brows: '<path d="M31 64 Q37 61 44 59" /><path d="M56 59 Q63 61 69 64" />', tear: 1 },
+  meh: { eyes: '<g class="lid"><ellipse class="pp" cx="38" cy="71" rx="4" ry="4" fill="#152731"/><ellipse class="pp" cx="62" cy="71" rx="4" ry="4" fill="#152731"/></g>', mouth: '<path d="M41 88 Q46 86 50 88 Q54 90 59 87" />', brows: '<path d="M32 62 L44 63" /><path d="M56 63 L68 61" />' },
+  think: { eyes: '<g class="lid"><ellipse class="pp" cx="39" cy="68" rx="4" ry="4.6" fill="#152731"/><ellipse class="pp" cx="63" cy="68" rx="4" ry="4.6" fill="#152731"/></g>', mouth: '<path d="M44 89 Q52 88 58 85" />', brows: '<path d="M32 60 Q38 57 44 60" /><path d="M56 58 Q62 55 68 57" />' },
+  neutral: { eyes: '<g class="lid"><ellipse class="pp" cx="38" cy="70" rx="4.2" ry="5" fill="#152731"/><ellipse class="pp" cx="62" cy="70" rx="4.2" ry="5" fill="#152731"/></g>', mouth: '<path d="M42 85 Q50 91 58 85" />' },
+};
+function dropSvg(mood) {
+  const f = DROP_FACE[mood] || DROP_FACE.neutral;
+  return `<svg viewBox="0 0 100 120" aria-hidden="true">
+    <defs>
+      <radialGradient id="dg" cx="36%" cy="58%" r="68%"><stop offset="0" stop-color="#b7ead8"/><stop offset=".45" stop-color="#649E84"/><stop offset="1" stop-color="#1B454A"/></radialGradient>
+      <radialGradient id="dsh" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="rgba(21,39,49,.28)"/><stop offset="1" stop-color="rgba(21,39,49,0)"/></radialGradient>
+    </defs>
+    <ellipse cx="50" cy="114" rx="26" ry="5" fill="url(#dsh)"/>
+    <g class="squish">
+      <path d="M50 4 C50 4 13 48 13 76 a37 37 0 0 0 74 0 C87 48 50 4 50 4Z" fill="url(#dg)"/>
+      <path d="M50 4 C50 4 13 48 13 76 a37 37 0 0 0 74 0 C87 48 50 4 50 4Z" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="1"/>
+      <ellipse cx="34" cy="50" rx="7" ry="13" fill="rgba(255,255,255,.55)" transform="rotate(28 34 50)"/>
+      <circle cx="30" cy="66" r="2.4" fill="rgba(255,255,255,.7)"/>
+      ${f.cheeks ? '<ellipse cx="29" cy="80" rx="6" ry="3.4" fill="rgba(240,130,140,.45)"/><ellipse cx="71" cy="80" rx="6" ry="3.4" fill="rgba(240,130,140,.45)"/>' : ''}
+      <g fill="none" stroke="#152731" stroke-width="2.6" stroke-linecap="round">${f.brows || ''}${mood === 'happy' ? f.eyes : ''}${/^<path/.test(f.mouth) && !/fill=/.test(f.mouth) ? f.mouth : ''}</g>
+      ${mood !== 'happy' ? f.eyes : ''}
+      ${/fill=/.test(f.mouth) ? f.mouth : ''}
+      ${mood !== 'happy' ? '<circle cx="39.5" cy="67.5" r="1.4" fill="#fff" class="pp"/><circle cx="63.5" cy="67.5" r="1.4" fill="#fff" class="pp"/>' : ''}
+      ${f.tear ? '<path d="M68 76 C68 76 64 82 64 85 a4 4 0 0 0 8 0 C72 82 68 76 68 76Z" fill="#9fd8ee"/>' : ''}
+    </g>
+  </svg>`;
+}
+function dropSet(mood, text) {
+  const el = $('#drop'); if (!el || el.classList.contains('hidden')) return;
+  if (mood !== DROP.mood) {
+    DROP.mood = mood;
+    el.querySelector('.body').innerHTML = dropSvg(mood);
+  }
+  const say = el.querySelector('.say');
+  clearTimeout(DROP.t);
+  if (text) { say.textContent = text; say.classList.add('on'); DROP.t = setTimeout(() => say.classList.remove('on'), 3500); }
+}
+// Настроение по элементу под курсором
+function dropMoodOf(t) {
+  const kpi = t.closest('.kpi');
+  if (kpi) {
+    const d = kpi.querySelector('.d'), l = kpi.querySelector('.l')?.textContent || '';
+    if (d?.classList.contains('good')) return ['happy', `${l}: лучше, чем в прошлом периоде 🎉`];
+    if (d?.classList.contains('bad')) return ['sad', `${l}: хуже прошлого периода — стоит посмотреть`];
+    return ['think', l];
+  }
+  const tm = t.closest('.tree-row, .chip')?.querySelector('[data-mood]') || t.closest('[data-mood]');
+  if (tm) return [tm.dataset.mood, tm.dataset.say];
+  const cell = t.closest('#pipeBlock td.cell');
+  if (cell) {
+    const th = cell.closest('table').tHead.rows[0].cells[cell.cellIndex]?.className || '';
+    const st = cell.title || '';
+    if (/Пришел|продаж|won/i.test(st)) return ['wow', 'Продажи! 💰'];
+    if (/Отказ|lost|cancel/i.test(st)) return ['sad', 'Отказы… загляните в путь по воронке'];
+    if (/Квал|Записан/i.test(st)) return ['happy', 'Квалы — отлично!'];
+    return ['think', null];
+  }
+  if (t.closest('table tbody tr')) return ['think', null];
+  return null;
+}
+// Квал относительно среднего: дешевле — радуется, дороже — грустит, нет квалов при расходе — расстраивается
+function dropMoodFor(m) {
+  if (!HAS_K() || !m) return ['neutral', null];
+  const spend = leadSpend(m) ?? m.spend;
+  if (!spend) return ['neutral', 'Здесь не было расхода на лиды'];
+  if (!m.kq) return spend > (DROP.avg || 0) ? ['sad', `Потрачено ${fmt.money(spend)}, а квалов нет 😟`] : ['meh', 'Квалов пока нет'];
+  const cpq = spend / m.kq, avg = DROP.avg;
+  if (m.kw) return ['wow', `${fmt.int(m.kw)} продаж! Квал по ${fmt.money(cpq)}`];
+  if (!avg) return ['happy', `Квал по ${fmt.money(cpq)}`];
+  if (cpq <= avg * 0.85) return ['happy', `Квал по ${fmt.money(cpq)} — дешевле среднего (${fmt.money(avg)})`];
+  if (cpq >= avg * 1.3) return ['sad', `Квал по ${fmt.money(cpq)} — дороже среднего (${fmt.money(avg)})`];
+  return ['neutral', `Квал по ${fmt.money(cpq)} — около среднего`];
+}
+function initDrop() {
+  let off = false; try { off = localStorage.getItem('drop_off') === '1'; } catch {}
+  const el = h('div', { id: 'drop', class: off ? 'hidden' : '', role: 'img', 'aria-label': 'Капелька-помощник' },
+    h('div', { class: 'say' }), h('div', { class: 'body' }), h('button', { class: 'x', type: 'button', title: 'Скрыть капельку', text: '✕' }));
+  const back = h('button', { id: 'dropBack', class: off ? '' : 'hidden', type: 'button', title: 'Вернуть капельку', text: '💧' });
+  document.body.append(el, back);
+  el.querySelector('.body').innerHTML = dropSvg('neutral');
+  const setOff = (v) => { el.classList.toggle('hidden', v); back.classList.toggle('hidden', !v); try { localStorage.setItem('drop_off', v ? '1' : '0'); } catch {} };
+  el.querySelector('.x').addEventListener('click', () => setOff(true));
+  back.addEventListener('click', () => { setOff(false); dropSet('happy', 'Я снова тут 👋'); });
+  el.querySelector('.body').addEventListener('click', () => { const b = el.querySelector('.squish'); b?.classList.remove('squish'); void b?.getBoundingClientRect(); b?.classList.add('squish'); dropSet('happy', 'Наведите на цифру — подскажу, хорошо это или плохо'); });
+  let last = null;
+  document.addEventListener('pointerover', (e) => {
+    if (el.contains(e.target)) return;
+    const r = dropMoodOf(e.target);
+    const key = r ? r.join('|') : null;
+    if (key === last) return; last = key;
+    if (r) dropSet(r[0], r[1]); else dropSet('neutral', null);
+  });
+  // зрачки и наклон тянутся к курсору — эффект объёма
+  document.addEventListener('pointermove', (e) => {
+    if (el.classList.contains('hidden')) return;
+    const b = el.getBoundingClientRect(), dx = (e.clientX - (b.left + b.width / 2)) / innerWidth, dy = (e.clientY - (b.top + b.height / 2)) / innerHeight;
+    el.querySelector('.body').style.transform = `rotateY(${Math.max(-25, Math.min(25, dx * 60))}deg) rotateX(${Math.max(-15, Math.min(15, -dy * 30))}deg)`;
+    el.querySelectorAll('.pp').forEach((p) => { p.style.transform = `translate(${Math.max(-2, Math.min(2, dx * 8))}px, ${Math.max(-2, Math.min(2, dy * 8))}px)`; });
+  });
+}
+
 function renderAI() {
   const A = D.ai, block = $('#aiBlock');
   if (!A || (!A.headline && !A.error)) { block.classList.add('hidden'); return; }
@@ -1623,6 +1755,7 @@ function fillSelect(sel, items, cur) { sel.textContent = ''; for (const [v, l] o
 
 function initDash() {
   initCType();
+  if (!$('#drop')) initDrop();
   renderAI();
   const syncSort = () => { [...$('#devSort').options].forEach((o) => { o.disabled = !isPlaceView() && ['kq', 'cpq'].includes(o.value); }); if ($('#devSort').selectedOptions[0]?.disabled) { $('#devSort').value = DEV.sort = 'spend'; } };
   syncSort();
