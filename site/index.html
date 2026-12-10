@@ -1607,7 +1607,7 @@ function renderDev() {
 }
 
 /* =============== Капелька: реагирует на результат под курсором =============== */
-const DROP = { mood: 'neutral', t: null };
+const DROP = { mood: 'neutral', t: null, talk: false };
 const DROP_FACE = {
   // глаза (lid — веко для моргания), брови, рот, румянец, слеза
   happy: { eyes: '<path d="M33 70 Q38 63 43 70" /><path d="M57 70 Q62 63 67 70" />', mouth: '<path d="M38 82 Q50 96 62 82 Q50 88 38 82Z" fill="#152731" />', cheeks: 1 },
@@ -1645,9 +1645,9 @@ function dropSet(mood, text) {
     DROP.mood = mood;
     el.querySelector('.body').innerHTML = dropSvg(mood);
   }
+  // реплики выключены: капелька показывает только эмоции (текст — позже, если подключим Claude)
   const say = el.querySelector('.say');
-  clearTimeout(DROP.t);
-  if (text) { say.textContent = text; say.classList.add('on'); DROP.t = setTimeout(() => say.classList.remove('on'), 3500); }
+  if (say && DROP.talk && text) { clearTimeout(DROP.t); say.textContent = text; say.classList.add('on'); DROP.t = setTimeout(() => say.classList.remove('on'), 3500); }
 }
 // Настроение по элементу под курсором
 function dropMoodOf(t) {
