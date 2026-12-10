@@ -40,6 +40,8 @@ function parseName(name, objective) {
   return out;
 }
 for (const c of Object.values(meta.campaigns)) Object.assign(c, parseName(c.n, c.o));
+// «PROMOTION BTX» → услуга BTX (акция по конкретной услуге)
+for (const c of Object.values(meta.campaigns)) c.svc = String(c.svc).split(' · ').map((x) => x.replace(/^(PROMOTIONS?|PROMOS?|PROMOCION(ES)?|АКЦИЯ|АКЦИИ)\s+(?=\S)/i, '').trim()).join(' · ');
 
 // --- Услуга по креативу и группе объявлений: креатив → группа → кампания.
 // Кампании-«контейнеры» (PROMOTION, PROMO, АКЦИИ…): услуга берётся из названия креатива («BTX», «PRP | ES | VIDEO», «NAD+ reels 2»),

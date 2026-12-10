@@ -1103,7 +1103,9 @@ function renderTree(r) {
       // номер в начале названия: «003 | TEST 2 | …» → 3; без номера — в конец, по названию
       const nm = (id) => D.campaigns[id]?.n || D.adsets[id]?.n || D.ads[id]?.n || '';
       const no = (id) => { const x = nm(id).match(/^\s*(\d+)/); return x ? Number(x[1]) : Infinity; };
-      return (no(a) - no(b)) || nm(a).localeCompare(nm(b), 'ru', { numeric: true });
+      // новые (бо́льший номер) сверху; без номера — в конце
+      const na = no(a), nb = no(b);
+      return (na === Infinity) - (nb === Infinity) || (nb - na) || nm(a).localeCompare(nm(b), 'ru', { numeric: true });
     }
     if (S.tsort === 'name') return (D.campaigns[a]?.n || D.adsets[a]?.n || '').localeCompare(D.campaigns[b]?.n || D.adsets[b]?.n || '');
     return map[b].spend - map[a].spend;
@@ -1658,7 +1660,7 @@ function initDash() {
   $('#splitClr').onclick = () => { S.s2 = 'none'; syncSplit(); renderCharts(LAST); };
   const tg = $('#stToggle'); tg.textContent = '';
   for (const [v, l] of [['all', 'Все'], ['active', 'Активные']]) tg.append(h('button', { type: 'button', class: S.st === v ? 'on' : '', text: l, onclick: () => { S.st = v; initToggle(); renderTree(LAST); } }));
-  fillSelect($('#treeSort'), [['num', 'По номеру'], ['spend', 'По расходу'], ['result', 'По результатам'], ['cost', 'По цене результата ↑'], ['name', 'По названию']], S.tsort);
+  fillSelect($('#treeSort'), [['num', 'По номеру (новые сверху)'], ['spend', 'По расходу'], ['result', 'По результатам'], ['cost', 'По цене результата ↑'], ['name', 'По названию']], S.tsort);
   $('#treeSort').onchange = (e) => { S.tsort = e.target.value; renderTree(LAST); };
   let qt; $('#treeQ').oninput = (e) => { clearTimeout(qt); qt = setTimeout(() => { S.tq = e.target.value.trim(); renderTree(LAST); }, 200); };
   $('#note').textContent = 'Переписки — «Начатые переписки» Meta (окно 7 дней). Результат кампании выбирается по цели из названия: MESSAGE → переписки, LEADS → лиды, TRAFFIC → клики по ссылке. ' +
