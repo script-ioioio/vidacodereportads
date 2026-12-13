@@ -364,6 +364,10 @@ html { background: var(--bg); }
 /* 3D-фон */
 #bg3d { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: -1; pointer-events: none; opacity: .9; }
 @media (max-width: 860px) { #bg3d { opacity: .55; } .bg3d-btn { display: none; } }
+.lf-flow { display: flex; flex-wrap: wrap; gap: 10px; }
+.lf-i { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; min-width: 120px; }
+.lf-i b { font-size: 22px; font-weight: 600; color: var(--heading); } .lf-i span { font-size: 12px; color: var(--text-2); }
+.lf-i.ok b { color: var(--good); } .lf-i.bad b { color: var(--bad); } .lf-i.mute { opacity: .7; }
 </style>
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
 </head>
@@ -549,6 +553,9 @@ html { background: var(--bg); }
       <div class="eyebrow">05 / Сверка</div>
       <h2 class="sec">Кабинет ↔ лид-формы Meta ↔ CRM</h2>
       <p class="lead-txt" id="reconLead">По каждой кампании: сколько лидов насчитал кабинет, сколько заявок реально в лид-формах, сколько из них нашлось в Kommo и сколько потерялось.</p>
+      <div class="card" style="margin-bottom:16px"><div class="card-hd"><h3>Путь заявок из лид-форм за период</h3></div>
+        <div class="card-bd"><div class="lf-flow" id="lfFlow"></div>
+          <div class="note">Дни — по часовому поясу кабинета Meta. Повторные: тот же телефон или email уже оставлял заявку раньше — в Kommo это обычно одна сделка.</div></div></div>
       <div class="card" style="margin-bottom:16px">
         <div class="card-bd"><div class="tbl-scroll"><table class="bd-table" id="reconTbl"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
           <div class="note" id="reconNote"></div></div>
@@ -1381,7 +1388,7 @@ function renderRecon() {
   const byC = new Map();
   const g = (c) => { if (!byC.has(c)) byC.set(c, { ads: 0, forms: 0, matched: 0, miss: 0, crm: 0, crmOk: 0, crmBad: 0 }); return byC.get(c); };
   for (const r of D.rows) { if (r[0] < S.from || r[0] > S.to || !r[8]) continue; const c = D.ads[r[1]]?.c; if (c && passCamp(c)) g(c).ads += r[8]; }
-  for (const f of R.forms || []) { if (f[0] < S.from || f[0] > S.to || !f[3] || !passCamp(f[3])) continue; const x = g(f[3]); x.forms++; f[4] ? x.matched++ : x.miss++; }
+  for (const f of R.forms || []) { if (f[10] || f[0] < S.from || f[0] > S.to || !f[3] || !passCamp(f[3])) continue; const x = g(f[3]); x.forms++; f[4] ? x.matched++ : f[12] ? x.matched++ : x.miss++; }
   if (HAS_K()) for (const l of D.kommo.leads) {
     if (l[0] < S.from || l[0] > S.to) continue;
     const c = leadCamp(l);
@@ -1405,7 +1412,21 @@ function renderRecon() {
     ? '⚠️ Лид-формы Meta не читаются — нужен токен с правом leads_retrieval и доступом к Странице (README, шаг 2б). Пока сверка только «кабинет ↔ CRM».'
     : R.access ? 'Разница «Лиды в кабинете» и «Заявки в лид-формах» — нормальна в пределах нескольких штук (атрибуция Meta, удалённые заявки).' : 'Лид-формы ещё не выгружались.';
   // потерянные
-  const miss = (R.forms || []).filter((f) => !f[4] && f[0] >= S.from && f[0] <= S.to && (!f[3] || passCamp(f[3]))).sort((a, b) => (a[0] < b[0] ? 1 : -1));
+  // путь заявок из лид-форм за период: всего → органика → с рекламы → в CRM / дубли / тест / повторные / нет в CRM
+  {
+    const F = (R.forms || []).filter((f) => f[0] >= S.from && f[0] <= S.to && (!f[3] || passCamp(f[3])));
+    const ads = F.filter((f) => !f[10]);
+    const c = { all: F.length, org: F.length - ads.length, ads: ads.length,
+      crm: ads.filter((f) => f[4] && ![13, 14].includes(f[11])).length, dup: ads.filter((f) => f[4] && f[11] === 13).length,
+      test: ads.filter((f) => f[4] && f[11] === 14).length, rep: ads.filter((f) => !f[4] && f[12]).length, miss: ads.filter((f) => !f[4] && !f[12]).length };
+    const crmForm = HAS_K() ? D.kommo.leads.filter((l) => l[0] >= S.from && l[0] <= S.to && l[7] === 1 && (!leadCamp(l) || passCamp(leadCamp(l), null, svcLead(l)))).length : null;
+    const box = $('#lfFlow'); box.textContent = '';
+    const item = (n, l, cls) => h('div', { class: 'lf-i ' + (cls || '') }, h('b', { class: 'num', text: fmt.int(n) }), h('span', { text: l }));
+    if (R.access) box.append(item(c.all, 'заявок в лид-формах'), item(c.org, 'органика (не с рекламы)', 'mute'), item(c.ads, 'с рекламы'),
+      item(c.crm, 'нашлись в CRM', 'ok'), item(c.rep, 'повторные от того же человека', 'mute'), item(c.dup, 'в CRM как дубль', 'mute'), item(c.test, 'тестовые', 'mute'), item(c.miss, 'нет в CRM', c.miss ? 'bad' : ''),
+      ...(crmForm != null ? [item(crmForm, 'сделок «Meta · лид-форма» в CRM')] : []));
+  }
+  const miss = (R.forms || []).filter((f) => !f[4] && !f[10] && !f[12] && f[0] >= S.from && f[0] <= S.to && (!f[3] || passCamp(f[3]))).sort((a, b) => (a[0] < b[0] ? 1 : -1));
   $('#missCard').classList.toggle('hidden', !R.access);
   $('#missCount').textContent = `${fmt.int(miss.length)} ${plural(miss.length, 'заявка', 'заявки', 'заявок')}`;
   const mt = $('#missTbl'); mt.tHead.textContent = ''; mt.tBodies[0].textContent = '';

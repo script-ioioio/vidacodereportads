@@ -24,7 +24,8 @@
       "^\\d{1,4}$",
       "^TEST\\b",
       "\\$.*/\\s*DAY",
-      "^\\d{1,2}\\.\\d{1,2}\\.\\d{2,4}$"
+      "^\\d{1,2}\\.\\d{1,2}\\.\\d{2,4}$",
+      "^(ES|ESP|ENG?|RU|RUS|CA|CAT|ALL LANG(UAGES)?)((\\s*(AND|&|\\+|/|,|Y|И)\\s*|\\s+)(ES|ESP|ENG?|RU|RUS|CA|CAT))*$"
     ],
     "platform": "(INSTAGRAM|\\bFB\\b|FACEBOOK|MESSENGER|AUDIENCE NETWORK|THREADS)",
     "budgetType": "^(CBO|ABO|ASC|ADVANTAGE\\+?)$",

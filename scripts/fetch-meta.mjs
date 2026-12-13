@@ -413,7 +413,15 @@ console.log(hasFollows
 console.log(pvTotal > 0 ? `👤 Посещения профиля Instagram: ${pvTotal}` : '👤 Посещения профиля Instagram: нет данных — пункт скрыт');
 // 4. Заявки из лид-форм Meta (для сверки с CRM). Нужны права leads_retrieval + доступ к Странице.
 //    Телефон/email используются только для сопоставления с CRM и в дашборд не попадают.
-const leadAdIds = [...new Set(rows.filter((r) => r[8] > 0).map((r) => r[1]))];
+// Объявления, из которых могли прийти заявки: где Meta засчитала лиды + ВСЕ объявления лидовых кампаний
+// (статистика Meta считает лиды по своей атрибуции и может показать 0 там, где заявки есть)
+const LEAD_OBJ = /(LEAD|OUTCOME_LEADS|LEAD_GENERATION)/i;
+const leadCamps = new Set(Object.entries({ ...(ALL.campaigns || {}), ...campsRaw }).filter(([, c]) => LEAD_OBJ.test(c.objective || '') || /\bLEADS?\b/i.test(c.name || '')).map(([id]) => id));
+const leadAdIds = [...new Set([
+  ...rows.filter((r) => r[8] > 0).map((r) => r[1]),
+  ...Object.entries(ALL.ads || {}).filter(([, a]) => leadCamps.has(a.campaign_id)).map(([id]) => id),
+  ...Object.entries(adsRaw).filter(([, a]) => leadCamps.has(a.campaign_id)).map(([id]) => id),
+])];
 const leadforms = { access: null, error: null, leads: [] };
 if (leadAdIds.length) {
   const sinceTs = Math.floor(new Date(`${since}T00:00:00Z`).getTime() / 1000);
@@ -478,8 +486,8 @@ console.log('   ' + [...seenActions].sort().join('\n   '));
 
 // Все объявления кабинета (в т. ч. без показов в периоде): ad → [ад-сет, кампания] — чтобы ID из «Статистики» Kommo всегда находился
 const adIndex = {};
-for (const [id, a] of Object.entries(ALL.ads || {})) if (a.campaign_id) adIndex[id] = [a.adset_id || null, a.campaign_id];
-for (const [id, a] of Object.entries(adsRaw)) if (a.campaign_id) adIndex[id] = [a.adset_id || null, a.campaign_id];
+for (const [id, a] of Object.entries(ALL.ads || {})) if (a.campaign_id) adIndex[id] = [a.adset_id || null, a.campaign_id, a.name || null];
+for (const [id, a] of Object.entries(adsRaw)) if (a.campaign_id) adIndex[id] = [a.adset_id || null, a.campaign_id, a.name || null];
 console.log(`🗂️ Объявлений в кабинете для сопоставления с CRM: ${Object.keys(adIndex).length}`);
 
 await writeJson('meta.json', {

@@ -126,6 +126,31 @@ const stageOf = (l) => {
   return 0;
 };
 // Кампания по услуге из названия сделки: кампании этой услуги, которые крутились в день заявки
+// «Лиды с формы (Meta)» = реальные заявки из лид-форм (по дате заявки), а не атрибуция статистики Meta,
+// чтобы цифра совпадала с тем, что видно в лид-формах. Органические заявки (не с рекламы) не считаются.
+{
+  const LFm = meta.leadforms;
+  if (LFm?.access && LFm.leads?.length) {
+    // объявление без статистики в периоде, но с заявками — добавляем по полному списку кабинета
+    for (const x of LFm.leads) {
+      const ix = (meta.adIndex || {})[x.ad];
+      if (!meta.ads[x.ad] && ix && meta.campaigns[ix[1]]) meta.ads[x.ad] = { n: ix[2] || `Объявление ${x.ad}`, as: meta.adsets[ix[0]] ? ix[0] : null, c: ix[1], tpl: [], s: 'ACTIVE', svc: meta.adsets[ix[0]]?.svc || meta.campaigns[ix[1]]?.svc };
+    }
+    const cnt = new Map(), adsWithLf = new Set();
+    for (const x of LFm.leads) { if (x.organic || !meta.ads[x.ad]) continue; const k = `${x.ad}|${x.d}`; cnt.set(k, (cnt.get(k) || 0) + 1); adsWithLf.add(x.ad); }
+    const before = meta.rows.reduce((t, r) => t + (r[8] || 0), 0);
+    const seen = new Set();
+    for (const r of meta.rows) {
+      const leadAd = adsWithLf.has(r[1]) || meta.campaigns[meta.ads[r[1]]?.c]?.goal === 'LEADS';
+      if (!leadAd) continue;
+      const k = `${r[1]}|${r[0]}`; r[8] = cnt.get(k) || 0; seen.add(k);
+    }
+    for (const [k, n] of cnt) if (!seen.has(k)) { const [ad, d] = k.split('|'); if (d >= meta.range.since && d <= meta.range.until) meta.rows.push([d, ad, 0, 0, 0, 0, 0, 0, n, 0, 0, 0]); }
+    const after = meta.rows.reduce((t, r) => t + (r[8] || 0), 0);
+    const lost = LFm.leads.filter((x) => !x.organic && !meta.ads[x.ad]).length;
+    console.log(`📝 Лиды с формы: по статистике Meta ${before} → по заявкам в лид-формах ${after}${lost ? ` (ещё ${lost} — с объявлений без статистики в периоде)` : ''}, органических заявок: ${LFm.leads.filter((x) => x.organic).length}`);
+  }
+}
 const spendByCampDay = new Map(), resByCampDay = new Map();
 for (const r of meta.rows) {
   const c = meta.ads[r[1]]?.c; if (!c) continue;
@@ -268,18 +293,41 @@ function campByGreeting(g, d, origin) {
 // --- Сверка с лид-формами Meta
 const LF = meta.leadforms || { access: null, leads: [] };
 const lfById = new Map(LF.leads.map((x) => [String(x.id), x]));
-const lfByPhone = new Map(); LF.leads.forEach((x) => { if (x.phone && !x.organic) lfByPhone.set(x.phone, x); });
-const lfByEmail = new Map(); LF.leads.forEach((x) => { if (x.email && !x.organic) lfByEmail.set(x.email, x); });
+// по телефону/email — самая ранняя заявка человека (повторные заявки того же человека считаются отдельно)
+const LFsorted = [...LF.leads].sort((a, b) => (a.d + (a.t || '')).localeCompare(b.d + (b.t || '')));
+const lfByPhone = new Map(); LFsorted.forEach((x) => { if (x.phone && !x.organic && !lfByPhone.has(x.phone)) lfByPhone.set(x.phone, x); });
+const lfByEmail = new Map(); LFsorted.forEach((x) => { if (x.email && !x.organic && !lfByEmail.has(x.email)) lfByEmail.set(x.email, x); });
 // всё, что есть у сделки для сверки: Lead ID в любом виде («l:123…», «123.0»), телефоны из контакта и из полей (Phone CAPI и т. п.), email из полей
-function lfMatch(l) {
-  const vals = [l.metaLeadId, ...Object.values(l.fields || {}), l.name].map((v) => String(v ?? ''));
-  for (const v of vals) for (const m of v.matchAll(/\d{12,20}/g)) { const x = lfById.get(m[0]); if (x) return [x, 'Lead ID']; }
+function dealKeys(l) {
   const phones = new Set(l.phones || []);
   for (const [k, v] of Object.entries(l.fields || {})) if (/phone|тел|móvil|movil|celular|capi|whats/i.test(k)) { const d = String(v).replace(/\D/g, ''); if (d.length >= 9) phones.add(d.slice(-9)); }
-  for (const p of phones) { const x = lfByPhone.get(p); if (x) return [x, 'телефон']; }
-  for (const v of vals) { const e = v.trim().toLowerCase(); if (e.includes('@')) { const x = lfByEmail.get(e); if (x) return [x, 'email']; } }
-  return [null, null];
+  const emails = new Set((l.emails || []).map((e) => e.toLowerCase()));
+  for (const v of Object.values(l.fields || {})) { const e = String(v ?? '').trim().toLowerCase(); if (/^[^\s@]+@[^\s@]+$/.test(e)) emails.add(e); }
+  return { phones, emails };
 }
+// Сопоставление заявок лид-форм со сделками заранее, в два прохода:
+// 1) точный Lead ID (в любом поле/формате); 2) телефон/email — к сделке этого человека с ближайшей датой (дата сделки может отличаться,
+//    например клиент уже был в CRM и заявка добавилась к старой сделке)
+const lfAssign = new Map(); // id сделки → [заявка, как]
+if (kommo.enabled && LF.leads.length) {
+  const pool = kommo.leads.filter((l) => l.d >= meta.range.since && l.d <= meta.range.until || true);
+  const taken = new Set();
+  for (const l of pool) {
+    const vals = [l.metaLeadId, ...Object.values(l.fields || {}), l.name].map((v) => String(v ?? ''));
+    for (const v of vals) { let hit = null; for (const m of v.matchAll(/\d{12,20}/g)) { const x = lfById.get(m[0]); if (x && !taken.has(x.id)) { hit = x; break; } } if (hit) { lfAssign.set(l.id, [hit, 'Lead ID']); taken.add(hit.id); break; } }
+  }
+  const keys = new Map(pool.map((l) => [l.id, dealKeys(l)]));
+  const dd = (a, b) => Math.abs((new Date(a) - new Date(b)) / 864e5);
+  for (const x of LFsorted) {
+    if (x.organic || taken.has(x.id) || (!x.phone && !x.email)) continue;
+    const cands = pool.filter((l) => !lfAssign.has(l.id) && (keys.get(l.id).phones.has(x.phone) || (x.email && keys.get(l.id).emails.has(x.email))));
+    if (!cands.length) continue;
+    cands.sort((a, b) => dd(a.d, x.d) - dd(b.d, x.d));
+    const l = cands[0];
+    lfAssign.set(l.id, [x, keys.get(l.id).phones.has(x.phone) ? 'телефон' : 'email']); taken.add(x.id);
+  }
+}
+function lfMatch(l) { return lfAssign.get(l.id) || [null, null]; }
 const matchedLf = new Map();
 let verified = 0, unverified = 0;
 let metaLeads = 0;
@@ -295,7 +343,7 @@ if (kommo.enabled) {
       const byId = mlf && mhow === 'Lead ID' ? mlf : (l.metaLeadId && lfById.get(String(l.metaLeadId)));
       // одна заявка — одна сделка; дата сделки в пределах 3 дней от заявки
       const near = (x) => x && Math.abs((new Date(x.d) - new Date(l.d)) / 864e5) <= 3;
-      const lf = mlf && !mlf.organic && !matchedLf.has(mlf.id) && (mhow === 'Lead ID' || near(mlf)) ? mlf : null;
+      const lf = mlf && !mlf.organic && !matchedLf.has(mlf.id) ? mlf : null;
       if (lf && [13, 14].includes(l.ch)) { matchedLf.set(lf.id, l.id); }
       else if (lf) {
         verify = 1; matchedLf.set(lf.id, l.id);
@@ -416,6 +464,16 @@ function lfCandidates(x) {
     .slice(0, 3).map((l) => l.id);
 }
 
+// канал сделки после разбора (для сверки) и повторные заявки одного человека (тот же телефон/email раньше в формах)
+const leadCh = new Map(leads.map((x) => [x[8], x[7]]));
+const lfRepeat = new Set();
+{
+  const seen = new Set();
+  for (const x of [...LF.leads].sort((a, b) => (a.d + (a.t || '')).localeCompare(b.d + (b.t || '')))) {
+    const k = x.phone || x.email; if (!k || x.organic) continue;
+    if (seen.has(k)) lfRepeat.add(x.id); else seen.add(k);
+  }
+}
 const data = {
   v: 1,
   generatedAt: new Date().toISOString(),
@@ -435,8 +493,10 @@ const data = {
   // сверка: [дата, ad, adset, campaign, id сделки в CRM или null, Lead ID] — без личных данных
   recon: { access: LF.access, error: LF.error ? String(LF.error).slice(0, 200) : null,
     // [дата, ad, adset, campaign, сделка CRM, Lead ID, время, форма, последние 4 цифры телефона, возможные сделки без Lead ID]
-    forms: LF.leads.filter((x) => !x.organic && x.d >= meta.range.since).map((x) => [x.d, x.ad, x.adset, x.campaign || meta.ads[x.ad]?.c || null, matchedLf.get(x.id) || null, x.id,
-      x.t || null, (LF.forms || {})[x.form] || null, x.phone ? x.phone.slice(-4) : null, matchedLf.get(x.id) ? null : lfCandidates(x)]) },
+    // …, органическая (1/0), канал найденной сделки (13 — дубль, 14 — тест), повторная заявка того же человека (1/0)
+    forms: LF.leads.filter((x) => x.d >= meta.range.since).map((x) => [x.d, x.ad, x.adset, x.campaign || meta.ads[x.ad]?.c || null, matchedLf.get(x.id) || null, x.id,
+      x.t || null, (LF.forms || {})[x.form] || null, x.phone ? x.phone.slice(-4) : null, matchedLf.get(x.id) || x.organic ? null : lfCandidates(x),
+      x.organic ? 1 : 0, matchedLf.get(x.id) ? (leadCh.get(matchedLf.get(x.id)) ?? null) : null, lfRepeat.has(x.id) ? 1 : 0]) },
 };
 
 // --- Выводы Claude: новые раз в ai.everyHours часов (по умолчанию 24) или при ручном запуске, иначе берём прошлые с сайта

@@ -318,6 +318,7 @@ for (const l of rawLeads) {
     pipeline: l.pipeline_id,
     price: Number(l.price || 0),
     contact: l._embedded?.contacts?.find((c) => c.is_main)?.id || l._embedded?.contacts?.[0]?.id || null,
+    contacts: (l._embedded?.contacts || []).map((c) => c.id),
     ch: CH[ch], why, origin,
     greeting: greeting ? { campaign: greeting.campaign || null, service: greeting.service || null, lang: greeting.lang || null, goal: greeting.goal || null, text: greeting.text } : null,
     svc: svcName || greeting?.service || null,
@@ -331,15 +332,17 @@ for (const l of rawLeads) {
 }
 
 // ---------- 5б. Телефоны контактов — чтобы склеить переписку с заявкой того же человека
-const phoneOf = new Map();
+const phoneOf = new Map(), emailOf = new Map();
 try {
-  const ids = [...new Set(leads.map((l) => l.contact).filter(Boolean))];
+  const ids = [...new Set(leads.flatMap((l) => [l.contact, ...(l.contacts || [])]).filter(Boolean))];
   for (let i = 0; i < ids.length; i += 200) {
     const params = {}; ids.slice(i, i + 200).forEach((id, j) => { params[`filter[id][${j}]`] = String(id); });
     const cs = await pages('/contacts', params, 'contacts', 5);
     for (const c of cs) {
       const ph = (c.custom_fields_values || []).filter((f) => f.field_code === 'PHONE').flatMap((f) => f.values.map((v) => String(v.value).replace(/\D/g, '').slice(-9))).filter((x) => x.length >= 7);
       if (ph.length) phoneOf.set(c.id, ph);
+      const em = (c.custom_fields_values || []).filter((f) => f.field_code === 'EMAIL').flatMap((f) => f.values.map((v) => String(v.value).trim().toLowerCase()));
+      if (em.length) emailOf.set(c.id, em);
     }
   }
   console.log(`📞 Контактов с телефоном: ${phoneOf.size}`);
@@ -367,7 +370,7 @@ try {
     n++;
   }
   console.log(`🔗 Переписок/повторных сделок после заявки с рекламы: ${n}`);
-  for (const l of leads) l.phones = phoneOf.get(l.contact) || [];
+  for (const l of leads) { l.phones = [...new Set([l.contact, ...(l.contacts || [])].flatMap((c) => phoneOf.get(c) || []))]; l.emails = [...new Set([l.contact, ...(l.contacts || [])].flatMap((c) => emailOf.get(c) || []))]; delete l.contacts; }
 }
 
 // ---------- 6. Lead ID → объявление / ад-сет / кампания (Meta Lead Ads API)
