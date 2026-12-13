@@ -361,7 +361,11 @@ html { background: var(--bg); }
 @keyframes dropBlink { 0%,93%,100% { transform: scaleY(1) } 96% { transform: scaleY(.1) } }
 @media (max-width: 860px) { #drop { width: 62px; height: 76px; right: 10px; bottom: 10px; } #drop .say { right: 48px; bottom: 58px; max-width: 200px; font-size: 12px; } #drop .x { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { #drop .body, #drop .lid { animation: none; } }
+/* 3D-фон */
+#bg3d { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: -1; pointer-events: none; opacity: .9; }
+@media (max-width: 860px) { #bg3d { opacity: .55; } .bg3d-btn { display: none; } }
 </style>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
 </head>
 <body>
 
@@ -387,6 +391,7 @@ html { background: var(--bg); }
       <button class="btn icon-btn" id="themeBtn" title="Светлая / тёмная тема" aria-label="Сменить тему">
         <svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg>
       </button>
+      <button class="btn bg3d-btn" type="button" onclick="window.bg3dToggle && window.bg3dToggle()">◉ 3D фон</button>
       <button class="btn" id="logoutBtn">Выйти</button>
     </header>
 
@@ -550,6 +555,7 @@ html { background: var(--bg); }
       </div>
       <div class="card" id="missCard">
         <div class="card-hd"><h3>Заявки из лид-форм, которых нет в CRM</h3><div class="sp"></div><span class="note" style="margin:0" id="missCount"></span></div>
+        <div class="card-hd" style="padding-top:0"><span class="note" style="margin:0">Заявка есть в лид-форме Meta, но в Kommo не найдена ни по Lead ID, ни по телефону. Частые причины: новая форма не подключена в Zapier (заявки не уходят в Kommo); сделка создана без поля «Lead ID» и без телефона в контакте; заявка лежит в «Неразобранном». Найти в Kommo: поиск по последним цифрам телефона или по Lead ID.</span></div>
         <div class="card-bd"><div class="tbl-scroll" style="max-height:420px;overflow:auto"><table class="bd-table deals" id="missTbl"><thead></thead><tbody></tbody></table></div></div>
       </div>
     </section>
@@ -644,8 +650,10 @@ const MET = {
   cpklc:  { l: 'Цена переписки', hint: 'Расход только кампаний переписок (цель MESSAGE или ад-сет ведёт в WhatsApp / Messenger / Instagram Direct) ÷ переписки из Kommo. Расход лид-форм, сайта и других кампаний не входит', f: () => fmt.money, calc: (m) => div(typeSpend(m, 'msg'), m.klc), low: 1, crm: 1 },
   kl:     { l: 'Лиды', hint: 'Сделки Kommo, которые разбор определил как пришедшие с рекламы Meta (см. блок «Источники сделок»)', f: () => fmt.int, crm: 1 },
   kq:     { l: 'Квал. лиды', hint: 'Сделки, которые есть или были на этапе «Квалифицированный лид» или правее (даже если потом ушли в отказ)', f: () => fmt.int, crm: 1 },
+  kqp:    { l: '% квала из лидов', hint: 'Квал. лиды ÷ лиды CRM (все сделки с рекламы Meta)', f: () => fmt.pct, calc: (m) => div(m.kq, m.kl), crm: 1 },
   cpkq:   { l: 'Стоимость квал. лида', hint: 'Расход только кампаний на лиды (лид-форма, сайт, переписки) ÷ квал. лиды. Вовлечённость, подписчики, трафик и другие цели не входят', f: () => fmt.money, calc: (m) => div(leadSpend(m), m.kq), low: 1, crm: 1 },
-  kw:     { l: 'Продажи', hint: 'Сделки с рекламы Meta, которые есть или были на этапе «Пришёл в клинику» или правее', f: () => fmt.int, crm: 1 },
+  kw:     { l: 'Продажи · пришли в клинику', hint: 'Продажа = сделка с рекламы Meta есть или была на этапе «Пришёл в клинику» или правее (даже если потом ушла в отказ)', f: () => fmt.int, crm: 1 },
+  kwp:    { l: '% продаж из квала', hint: 'Пришли в клинику ÷ квал. лиды', f: () => fmt.pct, calc: (m) => div(m.kw, m.kq), crm: 1 },
   cpkw:   { l: 'Стоимость продажи', hint: 'Расход кампаний на лиды и переписки (лид-форма, сайт, переписки) ÷ продажи. Вовлечённость без переписок, подписчики, трафик не входят', f: () => fmt.money, calc: (m) => div(leadSpend(m), m.kw), low: 1, crm: 1 },
   kr:     { l: 'Выручка CRM', hint: 'Сумма поля «Бюджет» по продажам', f: () => fmt.money0, crm: 1 },
   ltv:    { l: 'LTV', hint: 'Сколько в среднем принёс клиент с рекламы: все его оплаченные сделки в Kommo ÷ число клиентов', f: () => fmt.money0, calc: ltvOf, crm: 1 },
@@ -929,7 +937,7 @@ function kpiList() {
   const k = ['spend', 'impr', 'cpm', 'link', 'ctr', 'cpc', 'ctrall', 'cpcall'];
   // Лиды: из Meta (лид-формы, пиксель сайта) и из Kommo (сверяются). Переписки — только из Kommo
   k.push('lead', 'cplead', 'sl', 'cpsl');
-  if (HAS_K()) k.push('klc', 'cpklc', 'kll', 'kq', 'cpkq', 'kw', 'cpkw', 'kr', 'ltv');
+  if (HAS_K()) k.push('klc', 'cpklc', 'kll', 'kq', 'kqp', 'cpkq', 'kw', 'kwp', 'cpkw', 'kr', 'ltv');
   else k.push('conv', 'cpconv');
   k.push('fol', 'cpfol', 'pv', 'cppv');
   return k.filter((x) => MET[x]);
@@ -955,9 +963,9 @@ function renderKpis(cur, prev) {
     h('div', { class: 'crm-off-t', text: 'Появятся после подключения Kommo: добавьте секреты KOMMO_DOMAIN и KOMMO_TOKEN' })));
 }
 
-const DEFAULT_COLS = ['spend', 'impr', 'cpm', 'link', 'ctr', 'cpc', 'ctrall', 'cpcall', 'conv', 'cpconv', 'lead', 'cplead', 'sl', 'cpsl', 'fol', 'pv', 'kla', 'kls', 'klc', 'cpklc', 'kll', 'kq', 'cpkq', 'kw', 'cpkw', 'ltv'];
-let COLS = (() => { try { const v = JSON.parse(localStorage.getItem('dim_cols7')); if (Array.isArray(v) && v.length) return v; } catch {} return DEFAULT_COLS; })();
-const saveCols = () => { try { localStorage.setItem('dim_cols7', JSON.stringify(COLS)); } catch {} };
+const DEFAULT_COLS = ['spend', 'impr', 'cpm', 'link', 'ctr', 'cpc', 'ctrall', 'cpcall', 'conv', 'cpconv', 'lead', 'cplead', 'sl', 'cpsl', 'fol', 'pv', 'kla', 'kls', 'klc', 'cpklc', 'kll', 'kq', 'kqp', 'cpkq', 'kw', 'kwp', 'cpkw', 'ltv'];
+let COLS = (() => { try { const v = JSON.parse(localStorage.getItem('dim_cols8')); if (Array.isArray(v) && v.length) return v; } catch {} return DEFAULT_COLS; })();
+const saveCols = () => { try { localStorage.setItem('dim_cols8', JSON.stringify(COLS)); } catch {} };
 function dimCols(crm) {
   return Object.keys(MET).filter((k) => COLS.includes(k) && (!MET[k].crm || crm));
 }
@@ -1401,9 +1409,15 @@ function renderRecon() {
   $('#missCard').classList.toggle('hidden', !R.access);
   $('#missCount').textContent = `${fmt.int(miss.length)} ${plural(miss.length, 'заявка', 'заявки', 'заявок')}`;
   const mt = $('#missTbl'); mt.tHead.textContent = ''; mt.tBodies[0].textContent = '';
-  mt.tHead.append(h('tr', {}, ['Дата', 'Lead ID', 'Объявление', 'Аудитория', 'Кампания'].map((x) => h('th', { style: 'text-align:left', text: x }))));
-  for (const f of miss.slice(0, 200)) mt.tBodies[0].append(h('tr', {}, h('td', { class: 'l nw', text: fmt.date(f[0]) }), h('td', { class: 'l nw num', text: f[5] }),
-    h('td', { class: 'l', text: D.ads[f[1]]?.n || f[1] || '—' }), h('td', { class: 'l', text: D.adsets[f[2]]?.n || '—' }), h('td', { class: 'l', text: D.campaigns[f[3]]?.n || '—' })));
+  mt.tHead.append(h('tr', {}, ['Дата', 'Lead ID', 'Телефон', 'Форма', 'Объявление · аудитория', 'Возможно в CRM'].map((x) => h('th', { style: 'text-align:left', text: x }))));
+  const kLink = (id) => { const a = h('a', { href: `https://${D.kommo.domain}/leads/detail/${id}`, target: '_blank', rel: 'noopener', text: `#${id} ↗` }); return a; };
+  for (const f of miss.slice(0, 200)) mt.tBodies[0].append(h('tr', {},
+    h('td', { class: 'l nw', text: fmt.date(f[0]) + (f[6] ? `, ${f[6]}` : '') }),
+    h('td', { class: 'l nw num', text: f[5] }),
+    h('td', { class: 'l nw num', title: 'Последние 4 цифры — поиск по телефону в Kommo', text: f[8] ? `··${f[8]}` : '—' }),
+    h('td', { class: 'l', text: f[7] || '—' }),
+    h('td', { class: 'l', text: [D.ads[f[1]]?.n || f[1], D.adsets[f[2]]?.n].filter(Boolean).join(' · ') || '—' }),
+    h('td', { class: 'l why' }, f[9]?.length ? [...f[9].flatMap((id, i) => [i ? ', ' : '', kLink(id)]), ' — сделка с лид-формы без Lead ID, проверьте'] : 'нет похожих сделок — заявка, скорее всего, не дошла до Kommo')));
   if (!miss.length) mt.tBodies[0].append(h('tr', {}, h('td', { colspan: 5, style: 'text-align:left;color:var(--text-3)', text: 'Все заявки из лид-форм есть в CRM 👍' })));
 }
 
@@ -1621,7 +1635,7 @@ function dropSvg(mood) {
   const f = DROP_FACE[mood] || DROP_FACE.neutral;
   return `<svg viewBox="0 0 100 120" aria-hidden="true">
     <defs>
-      <radialGradient id="dg" cx="36%" cy="58%" r="68%"><stop offset="0" stop-color="#b7ead8"/><stop offset=".45" stop-color="#649E84"/><stop offset="1" stop-color="#1B454A"/></radialGradient>
+      <radialGradient id="dg" cx="36%" cy="58%" r="68%"><stop offset="0" stop-color="#d6f5ea"/><stop offset=".35" stop-color="#4fc49a"/><stop offset=".7" stop-color="#1f9e9a"/><stop offset="1" stop-color="#8f78d6"/></radialGradient>
       <radialGradient id="dsh" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="rgba(21,39,49,.28)"/><stop offset="1" stop-color="rgba(21,39,49,0)"/></radialGradient>
     </defs>
     <ellipse cx="50" cy="114" rx="26" ry="5" fill="url(#dsh)"/>
@@ -1848,5 +1862,6 @@ $('#loginForm').addEventListener('submit', async (e) => {
   if (saved) { try { await openDash(saved, store.persisted('dash_pw')); } catch { store.del('dash_pw'); } }
 })();
 </script>
+<script type="module" src="bg3d.js"></script>
 </body>
 </html>

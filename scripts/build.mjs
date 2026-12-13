@@ -269,6 +269,17 @@ function campByGreeting(g, d, origin) {
 const LF = meta.leadforms || { access: null, leads: [] };
 const lfById = new Map(LF.leads.map((x) => [String(x.id), x]));
 const lfByPhone = new Map(); LF.leads.forEach((x) => { if (x.phone && !x.organic) lfByPhone.set(x.phone, x); });
+const lfByEmail = new Map(); LF.leads.forEach((x) => { if (x.email && !x.organic) lfByEmail.set(x.email, x); });
+// всё, что есть у сделки для сверки: Lead ID в любом виде («l:123…», «123.0»), телефоны из контакта и из полей (Phone CAPI и т. п.), email из полей
+function lfMatch(l) {
+  const vals = [l.metaLeadId, ...Object.values(l.fields || {}), l.name].map((v) => String(v ?? ''));
+  for (const v of vals) for (const m of v.matchAll(/\d{12,20}/g)) { const x = lfById.get(m[0]); if (x) return [x, 'Lead ID']; }
+  const phones = new Set(l.phones || []);
+  for (const [k, v] of Object.entries(l.fields || {})) if (/phone|тел|móvil|movil|celular|capi|whats/i.test(k)) { const d = String(v).replace(/\D/g, ''); if (d.length >= 9) phones.add(d.slice(-9)); }
+  for (const p of phones) { const x = lfByPhone.get(p); if (x) return [x, 'телефон']; }
+  for (const v of vals) { const e = v.trim().toLowerCase(); if (e.includes('@')) { const x = lfByEmail.get(e); if (x) return [x, 'email']; } }
+  return [null, null];
+}
 const matchedLf = new Map();
 let verified = 0, unverified = 0;
 let metaLeads = 0;
@@ -278,13 +289,17 @@ if (kommo.enabled) {
     const isMeta = typeof l.ch === 'number' ? l.ch <= 4 : l.ch !== 'ig';
     let hit = null, how = null, verify = 0, vwhy = null, chOverride = null;
     // 0) Сверка с лид-формами Meta: по Lead ID или телефону
-    if (isMeta) {
-      const byId = l.metaLeadId && lfById.get(String(l.metaLeadId));
-      const byPhone = !byId && (l.phones || []).map((p) => lfByPhone.get(p)).find(Boolean);
-      const lf = byId && !byId.organic ? byId : byPhone;
-      if (lf) {
+    // сверяем ВСЕ сделки (не только уже признанные рекламными): если заявка есть в лид-форме Meta — это лид с рекламы
+    {
+      const [mlf, mhow] = lfMatch(l);
+      const byId = mlf && mhow === 'Lead ID' ? mlf : (l.metaLeadId && lfById.get(String(l.metaLeadId)));
+      // одна заявка — одна сделка; дата сделки в пределах 3 дней от заявки
+      const near = (x) => x && Math.abs((new Date(x.d) - new Date(l.d)) / 864e5) <= 3;
+      const lf = mlf && !mlf.organic && !matchedLf.has(mlf.id) && (mhow === 'Lead ID' || near(mlf)) ? mlf : null;
+      if (lf && [13, 14].includes(l.ch)) { matchedLf.set(lf.id, l.id); }
+      else if (lf) {
         verify = 1; matchedLf.set(lf.id, l.id);
-        vwhy = `✅ заявка есть в лид-форме Meta (${byId ? 'Lead ID' : 'телефон'})`;
+        vwhy = `✅ заявка есть в лид-форме Meta (${mhow})`;
         hit = meta.ads[lf.ad] ? { ad: lf.ad } : meta.adsets[lf.adset] ? { adset: lf.adset } : meta.campaigns[lf.campaign] ? { campaign: lf.campaign } : null;
         how = 'лид-форма Meta'; chOverride = 1;
       } else if ((byId && byId.organic) || l.leadCheck === 'noad') {
@@ -388,6 +403,19 @@ if (kommo.enabled) {
   if (LF.access) console.log(`📝 Заявок из лид-форм Meta нет в CRM: ${missing}`);
 }
 
+// Заявка лид-формы не нашлась в CRM: ищем сделки-кандидаты без Lead ID (лид-форма по названию «услуга | META | язык»,
+// та же дата ±1 день, тот же язык/услуга, ещё не сопоставленные) — чтобы было понятно, «потерялась» заявка или просто без Lead ID
+const usedLeads = new Set(matchedLf.values());
+function lfCandidates(x) {
+  const ad = meta.ads[x.ad], as = meta.adsets[x.adset || ad?.as];
+  const svc = norm(ad?.svc || as?.svc || ''), langs = norm(as?.n || '').split(/[^a-zа-я0-9+]+/i);
+  const days = [x.d, addDays(x.d, -1), addDays(x.d, 1)];
+  return kommo.leads.filter((l) => !usedLeads.has(l.id) && days.includes(l.d) && (l.nameMeta || l.ch === 1) && !l.metaLeadId
+    && (!l.lang || langs.some((w) => (LANG[norm(l.lang)] || [norm(l.lang)]).includes(w)))
+    && (!l.svc || !svc || norm(l.svc) === svc || svc.includes(norm(l.svc)) || norm(l.svc).includes(svc)))
+    .slice(0, 3).map((l) => l.id);
+}
+
 const data = {
   v: 1,
   generatedAt: new Date().toISOString(),
@@ -406,7 +434,9 @@ const data = {
     stages: (kommo.stages || []).map(([id, n, pid, sort, pn]) => [id, n, pid, sort, (kommo.saleStages || []).includes(id) ? 's' : (kommo.lostStages || []).includes(id) ? 'l' : QUAL.has(id) ? 'q' : '', pn]) },
   // сверка: [дата, ad, adset, campaign, id сделки в CRM или null, Lead ID] — без личных данных
   recon: { access: LF.access, error: LF.error ? String(LF.error).slice(0, 200) : null,
-    forms: LF.leads.filter((x) => !x.organic && x.d >= meta.range.since).map((x) => [x.d, x.ad, x.adset, x.campaign || meta.ads[x.ad]?.c || null, matchedLf.get(x.id) || null, x.id]) },
+    // [дата, ad, adset, campaign, сделка CRM, Lead ID, время, форма, последние 4 цифры телефона, возможные сделки без Lead ID]
+    forms: LF.leads.filter((x) => !x.organic && x.d >= meta.range.since).map((x) => [x.d, x.ad, x.adset, x.campaign || meta.ads[x.ad]?.c || null, matchedLf.get(x.id) || null, x.id,
+      x.t || null, (LF.forms || {})[x.form] || null, x.phone ? x.phone.slice(-4) : null, matchedLf.get(x.id) ? null : lfCandidates(x)]) },
 };
 
 // --- Выводы Claude: новые раз в ai.everyHours часов (по умолчанию 24) или при ручном запуске, иначе берём прошлые с сайта

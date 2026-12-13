@@ -429,12 +429,17 @@ if (leadAdIds.length) {
         const fd = Object.fromEntries((x.field_data || []).map((f) => [String(f.name).toLowerCase(), (f.values || [])[0]]));
         const phone = String(fd.phone_number || fd.phone || fd['número_de_teléfono'] || '').replace(/\D/g, '').slice(-9) || null;
         const email = String(fd.email || '').trim().toLowerCase() || null;
-        leadforms.leads.push({ id: x.id, d: dateInTz(new Date(x.created_time), tz), ad: x.ad_id || id, adset: x.adset_id || null, campaign: x.campaign_id || null, form: x.form_id || null, organic: !!x.is_organic, phone, email });
+        leadforms.leads.push({ id: x.id, d: dateInTz(new Date(x.created_time), tz), t: new Date(x.created_time).toLocaleTimeString('ru-RU', { timeZone: cfg.timezone || 'Europe/Madrid', hour: '2-digit', minute: '2-digit' }), ad: x.ad_id || id, adset: x.adset_id || null, campaign: x.campaign_id || null, form: x.form_id || null, organic: !!x.is_organic, phone, email });
       }
     } catch (e) {
       leadforms.access = false; leadforms.error = e.message;
       break;
     }
+  }
+  // названия форм — чтобы в сверке было видно, из какой формы заявка
+  leadforms.forms = {};
+  for (const fid of [...new Set(leadforms.leads.map((x) => x.form).filter(Boolean))]) {
+    try { leadforms.forms[fid] = (await graph(url(fid, { fields: 'name' }))).name || null; } catch { /* нет доступа к форме */ }
   }
   console.log(leadforms.access
     ? `📝 Заявок в лид-формах Meta: ${leadforms.leads.length} (по ${leadAdIds.length} объявлениям)`
