@@ -2,8 +2,8 @@ name: Обновить дашборд
 
 on:
   schedule:
-    - cron: '17 */3 * * *'
-  workflow_dispatch:
+    - cron: '41 */6 * * *'   # каждые 6 часов (UTC): 04:41, 10:41, 16:41, 22:41 по Тбилиси
+  workflow_dispatch:          # кнопка «Run workflow» для ручного запуска
   push:
     branches: [main]
 
@@ -19,25 +19,62 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+
+      # Данные прошлого запуска (зашифрованы паролем дашборда): если Meta или Kommo временно не ответят,
+      # сайт всё равно обновится — с последними удачно выгруженными данными, а не упадёт
+      - name: Данные прошлого запуска
+        uses: actions/cache/restore@v4
+        with:
+          path: data.enc
+          key: dashboard-data-${{ github.run_id }}
+          restore-keys: dashboard-data-
+      - name: Распаковка прошлых данных
+        run: |
+          if [ -f data.enc ]; then openssl enc -d -aes-256-cbc -pbkdf2 -pass env:DASHBOARD_PASSWORD -in data.enc | tar xzf - && echo "♻️ Прошлые данные восстановлены" || echo "Прошлые данные не прочитаны"; fi
+        env:
+          DASHBOARD_PASSWORD: ${{ secrets.DASHBOARD_PASSWORD }}
+
       - name: Meta Ads → данные
+        id: meta
+        continue-on-error: true
         run: node scripts/fetch-meta.mjs
         env:
-          META_ACCESS_TOKEN: ${{ secrets.META_ACCESS_TOKEN }}
-          META_AD_ACCOUNT_ID: ${{ secrets.META_AD_ACCOUNT_ID }}
+          META_ACCESS_TOKEN: ${{ secrets.META_ACCESS_TOKEN || secrets.FACEBOOK_ACCESS_TOKEN }}
+          META_AD_ACCOUNT_ID: ${{ secrets.META_AD_ACCOUNT_ID || secrets.FACEBOOK_ACT_ID }}
+
       - name: Kommo CRM → сделки
+        id: kommo
+        continue-on-error: true
         run: node scripts/fetch-kommo.mjs
         env:
           KOMMO_DOMAIN: ${{ secrets.KOMMO_DOMAIN }}
           KOMMO_TOKEN: ${{ secrets.KOMMO_TOKEN }}
+          META_ACCESS_TOKEN: ${{ secrets.META_ACCESS_TOKEN || secrets.FACEBOOK_ACCESS_TOKEN }}
+
       - name: Сборка и шифрование
-        run: node scripts/build.mjs
+        run: |
+          if [ "${{ steps.meta.outcome }}" != "success" ]; then echo "::warning::Meta не ответила — в дашборде данные Meta с прошлого запуска"; fi
+          if [ "${{ steps.kommo.outcome }}" != "success" ]; then echo "::warning::Kommo не ответил — в дашборде сделки с прошлого запуска"; fi
+          node scripts/build.mjs
         env:
           DASHBOARD_PASSWORD: ${{ secrets.DASHBOARD_PASSWORD }}
+
+      - name: Сохранение данных для следующего запуска
+        run: tar czf - .data | openssl enc -aes-256-cbc -pbkdf2 -pass env:DASHBOARD_PASSWORD -out data.enc
+        env:
+          DASHBOARD_PASSWORD: ${{ secrets.DASHBOARD_PASSWORD }}
+      - uses: actions/cache/save@v4
+        with:
+          path: data.enc
+          key: dashboard-data-${{ github.run_id }}
+
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
