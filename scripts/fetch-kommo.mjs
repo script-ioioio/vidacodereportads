@@ -333,11 +333,14 @@ for (const l of rawLeads) {
 
 // ---------- 5б. Телефоны контактов — чтобы склеить переписку с заявкой того же человека
 const phoneOf = new Map(), emailOf = new Map();
+let gotContacts = 0, askedContacts = 0;
 try {
   const ids = [...new Set(leads.flatMap((l) => [l.contact, ...(l.contacts || [])]).filter(Boolean))];
+  askedContacts = ids.length;
   for (let i = 0; i < ids.length; i += 200) {
     const params = {}; ids.slice(i, i + 200).forEach((id, j) => { params[`filter[id][${j}]`] = String(id); });
     const cs = await pages('/contacts', params, 'contacts', 5);
+    gotContacts += cs.length;
     for (const c of cs) {
       const ph = (c.custom_fields_values || []).filter((f) => f.field_code === 'PHONE').flatMap((f) => f.values.map((v) => String(v.value).replace(/\D/g, '').slice(-9))).filter((x) => x.length >= 7);
       if (ph.length) phoneOf.set(c.id, ph);
@@ -345,7 +348,7 @@ try {
       if (em.length) emailOf.set(c.id, em);
     }
   }
-  console.log(`📞 Контактов с телефоном: ${phoneOf.size}`);
+  console.log(`📞 Контактов: запрошено ${askedContacts}, получено ${gotContacts}, с телефоном ${phoneOf.size}; сделок без контакта: ${leads.filter((l) => !l.contact).length}`);
 } catch (e) { console.log(`📞 Телефоны не прочитаны: ${e.message.slice(0, 100)}`); }
 
 // ---------- 5в. Переписка после заявки: тот же контакт/телефон уже оставил заявку с рекламы (±30 дней)
