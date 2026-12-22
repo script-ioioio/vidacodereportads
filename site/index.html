@@ -660,14 +660,19 @@ const MET = {
   kqp:    { l: '% квала из лидов', hint: 'Квал. лиды ÷ лиды CRM (все сделки с рекламы Meta)', f: () => fmt.pct, calc: (m) => div(m.kq, m.kl), crm: 1 },
   cpkq:   { l: 'Стоимость квал. лида', hint: 'Расход только кампаний на лиды (лид-форма, сайт, переписки) ÷ квал. лиды. Вовлечённость, подписчики, трафик и другие цели не входят', f: () => fmt.money, calc: (m) => div(leadSpend(m), m.kq), low: 1, crm: 1 },
   kw:     { l: 'Продажи · пришли в клинику', hint: 'Продажа = сделка с рекламы Meta есть или была на этапе «Пришёл в клинику» или правее (даже если потом ушла в отказ)', f: () => fmt.int, crm: 1 },
-  kwp:    { l: '% продаж из квала', hint: 'Пришли в клинику ÷ квал. лиды', f: () => fmt.pct, calc: (m) => div(m.kw, m.kq), crm: 1 },
+  kb:     { l: 'Записаны в клинику', hint: 'Сделки с рекламы Meta, которые есть или были на этапе «Записан в клинику» или правее (даже если потом отказ)', f: () => fmt.int, crm: 1 },
+  kbl:    { l: '% записанных из лидов', hint: 'Записаны в клинику ÷ лиды CRM', f: () => fmt.pct, calc: (m) => div(m.kb, m.kl), crm: 1 },
+  kbq:    { l: '% записанных из квала', hint: 'Записаны в клинику ÷ квал. лиды', f: () => fmt.pct, calc: (m) => div(m.kb, m.kq), crm: 1 },
+  kwl:    { l: '% пришедших из лидов', hint: 'Пришли в клинику ÷ лиды CRM', f: () => fmt.pct, calc: (m) => div(m.kw, m.kl), crm: 1 },
+  kwp:    { l: '% пришедших из квала', hint: 'Пришли в клинику ÷ квал. лиды', f: () => fmt.pct, calc: (m) => div(m.kw, m.kq), crm: 1 },
+  kwb:    { l: '% пришедших из записанных', hint: 'Пришли в клинику ÷ записаны в клинику — доходимость записи', f: () => fmt.pct, calc: (m) => div(m.kw, m.kb), crm: 1 },
   cpkw:   { l: 'Стоимость продажи', hint: 'Расход кампаний на лиды и переписки (лид-форма, сайт, переписки) ÷ продажи. Вовлечённость без переписок, подписчики, трафик не входят', f: () => fmt.money, calc: (m) => div(leadSpend(m), m.kw), low: 1, crm: 1 },
   kr:     { l: 'Выручка CRM', hint: 'Сумма поля «Бюджет» по продажам', f: () => fmt.money0, crm: 1 },
   ltv:    { l: 'LTV', hint: 'Сколько в среднем принёс клиент с рекламы: все его оплаченные сделки в Kommo ÷ число клиентов', f: () => fmt.money0, calc: ltvOf, crm: 1 },
 };
 const val = (m, k) => (MET[k].calc ? MET[k].calc(m) : m[k]);
 const RESULT_UNIT = { conv: 'перепис.', lead: 'лидов', sl: 'лидов с сайта', link: 'кликов', fol: 'подпис.', clicks: 'кликов', impr: 'показов', pv: 'посещ.' };
-const z = () => ({ spend: 0, impr: 0, clicks: 0, link: 0, conv: 0, repl: 0, lead: 0, fol: 0, pv: 0, sl: 0, kla: 0, kls: 0, klc: 0, kl: 0, km: 0, ki: 0, kq: 0, kw: 0, kr: 0, cs: null });
+const z = () => ({ spend: 0, impr: 0, clicks: 0, link: 0, conv: 0, repl: 0, lead: 0, fol: 0, pv: 0, sl: 0, kla: 0, kls: 0, klc: 0, kb: 0, kl: 0, km: 0, ki: 0, kq: 0, kw: 0, kr: 0, cs: null });
 function mergeM(m, x) {
   for (const f in m) {
     if (f === 'cs') { if (x.cs) { m.cs ||= new Set(); x.cs.forEach((c) => m.cs.add(c)); } }
@@ -709,7 +714,7 @@ function addM(m, r, o, cid) { if (cid) { m.cm ||= {}; m.cm[cid] = (m.cm[cid] || 
 const CH_LABEL = { 1: 'Meta · лид-форма', 2: 'Meta · реклама → WhatsApp', 3: 'Meta · реклама → Instagram', 4: 'Meta · реклама → Messenger / прочее', 5: 'Instagram Direct (органика)', 6: 'WhatsApp (органика)', 7: 'Сайт', 8: 'Другое', 9: 'Facebook Messenger', 10: 'Telegram', 11: 'Google', 12: 'Комментарии Instagram (не лиды)', 13: 'Дубли (исключены)', 14: 'Тестовые (исключены)', 15: 'Возможно реклама (проверить)', 16: 'Переписка после заявки (тот же клиент)', 17: 'Реклама не подтверждена Meta (проверить)' };
 const EXCLUDED_CH = new Set([12, 13, 14, 16]);
 const isMetaLead = (l) => (l[7] || 1) <= 4;
-function addK(m, l) { if (l[4] === 2) { const c = leadCamp(l); if (c) { m.ck ||= {}; m.ck[c] = (m.ck[c] || 0) + 1; } } m.kl++; const q = l[4] === 1 || l[4] === 2, t = leadType(l); if (t === 'site') m.kls++; else if (t === 'form') m.kla++; else m.klc++; if (q) m.kq++; if (l[4] === 2) { m.kw++; m.kr += l[5] || 0; if (l[6]) (m.cs ||= new Set()).add(l[6]); } }
+function addK(m, l) { if (l[4] === 2) { const c = leadCamp(l); if (c) { m.ck ||= {}; m.ck[c] = (m.ck[c] || 0) + 1; } } m.kl++; const q = l[4] === 1 || l[4] === 2, t = leadType(l); if (l[14] || l[4] === 2) m.kb++; if (t === 'site') m.kls++; else if (t === 'form') m.kla++; else m.klc++; if (q) m.kq++; if (l[4] === 2) { m.kw++; m.kr += l[5] || 0; if (l[6]) (m.cs ||= new Set()).add(l[6]); } }
 // LTV: вся выручка клиента (все его оплаченные сделки за загруженный период) ÷ число клиентов, пришедших с рекламы
 let REV_BY_CONTACT = new Map();
 function ltvOf(m) {
@@ -944,7 +949,7 @@ function kpiList() {
   const k = ['spend', 'impr', 'cpm', 'link', 'ctr', 'cpc', 'ctrall', 'cpcall'];
   // Лиды: из Meta (лид-формы, пиксель сайта) и из Kommo (сверяются). Переписки — только из Kommo
   k.push('lead', 'cplead', 'sl', 'cpsl');
-  if (HAS_K()) k.push('klc', 'cpklc', 'kll', 'kq', 'kqp', 'cpkq', 'kw', 'kwp', 'cpkw', 'kr', 'ltv');
+  if (HAS_K()) k.push('klc', 'cpklc', 'kll', 'kq', 'kqp', 'cpkq', 'kb', 'kbl', 'kbq', 'kw', 'kwl', 'kwp', 'kwb', 'cpkw', 'kr', 'ltv');
   else k.push('conv', 'cpconv');
   k.push('fol', 'cpfol', 'pv', 'cppv');
   return k.filter((x) => MET[x]);
@@ -970,9 +975,9 @@ function renderKpis(cur, prev) {
     h('div', { class: 'crm-off-t', text: 'Появятся после подключения Kommo: добавьте секреты KOMMO_DOMAIN и KOMMO_TOKEN' })));
 }
 
-const DEFAULT_COLS = ['spend', 'impr', 'cpm', 'link', 'ctr', 'cpc', 'ctrall', 'cpcall', 'conv', 'cpconv', 'lead', 'cplead', 'sl', 'cpsl', 'fol', 'pv', 'kla', 'kls', 'klc', 'cpklc', 'kll', 'kq', 'kqp', 'cpkq', 'kw', 'kwp', 'cpkw', 'ltv'];
-let COLS = (() => { try { const v = JSON.parse(localStorage.getItem('dim_cols8')); if (Array.isArray(v) && v.length) return v; } catch {} return DEFAULT_COLS; })();
-const saveCols = () => { try { localStorage.setItem('dim_cols8', JSON.stringify(COLS)); } catch {} };
+const DEFAULT_COLS = ['spend', 'impr', 'cpm', 'link', 'ctr', 'cpc', 'ctrall', 'cpcall', 'conv', 'cpconv', 'lead', 'cplead', 'sl', 'cpsl', 'fol', 'pv', 'kla', 'kls', 'klc', 'cpklc', 'kll', 'kq', 'kqp', 'cpkq', 'kb', 'kbl', 'kbq', 'kw', 'kwl', 'kwp', 'kwb', 'cpkw', 'ltv'];
+let COLS = (() => { try { const v = JSON.parse(localStorage.getItem('dim_cols10')); if (Array.isArray(v) && v.length) return v; } catch {} return DEFAULT_COLS; })();
+const saveCols = () => { try { localStorage.setItem('dim_cols10', JSON.stringify(COLS)); } catch {} };
 function dimCols(crm) {
   return Object.keys(MET).filter((k) => COLS.includes(k) && (!MET[k].crm || crm));
 }

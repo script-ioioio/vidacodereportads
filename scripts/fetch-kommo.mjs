@@ -57,6 +57,9 @@ const QFROM = lc(K.qualifiedFromStage || 'квал');
 const SFROM = lc(K.saleFromStage || 'пришел в клинику');
 const qualified = new Set((K.qualifiedStatusIds || []).map(Number));
 const saleStages = new Set();
+// Записан в клинику = этап с «записан» (K.bookedFromStage) и всё правее (кроме отказов)
+const BFROM = lc(K.bookedFromStage || 'записан');
+const bookedStages = new Set();
 // Этапы-отказы (где бы они ни стояли в воронке): «Appointment canceled – lost», «Отказ», «No show»…
 const LOST_RE = new RegExp(K.lostStagePattern || '(lost|cancel|отказ|отмен|no[ -]?show|не приш|закрыт|closed|declin|perdid|cancelad)', 'i');
 const lostStages = new Set([143]);
@@ -66,12 +69,14 @@ for (const p of pipes?._embedded?.pipelines || []) {
   const st = [...(p._embedded?.statuses || [])].sort((a, b) => a.sort - b.sort);
   const from = st.find((x) => lc(x.name).includes(QFROM));
   const sfrom = st.find((x) => lc(x.name).includes(SFROM));
+  const bfrom = st.find((x) => lc(x.name).includes(BFROM));
   for (const x of st) {
     statusNames[x.id] = x.name;
     stageList.push([x.id, x.name, p.id, x.sort, p.name]);
     if (x.id === 143 || (x.id !== 142 && LOST_RE.test(x.name))) { lostStages.add(x.id); continue; }
     if (from && x.sort >= from.sort) qualified.add(x.id);
     if (sfrom && x.sort >= sfrom.sort) saleStages.add(x.id);
+    if (bfrom && x.sort >= bfrom.sort) bookedStages.add(x.id);
   }
   qualified.add(142);
   console.log(`  Воронка ${p.id}: ${p.name} — квал. с «${from?.name || 'не найден'}», продажа с «${sfrom?.name || 'не найден'}»`);
@@ -314,6 +319,8 @@ for (const l of rawLeads) {
     })()),
     path: (moves.get(l.id) || []).sort((a, b) => a[0] - b[0]).map((m) => [dateInTz(m[0] * 1000, tz), statusNames[m[1]] || '', statusNames[m[2]] || '']),
     lost: lostStages.has(l.status_id),
+    // был или есть на этапе «Записан в клинику» или правее (по истории; после записи ушёл в отказ — всё равно был записан)
+    everBooked: bookedStages.size ? [l.status_id, ...(passed.get(l.id) || [])].some((x) => bookedStages.has(x)) : null,
     everSale: saleStages.size ? [l.status_id, ...(passed.get(l.id) || [])].some((x) => saleStages.has(x)) : null,
     pipeline: l.pipeline_id,
     price: Number(l.price || 0),
@@ -368,7 +375,7 @@ try {
     // этап и бюджет переписки засчитываем исходной заявке
     orig.mergedStatuses = [...(orig.mergedStatuses || []), l.status, ...(passed.get(l.id) || [])];
     orig.price = Math.max(orig.price || 0, l.price || 0);
-    orig.everQual = orig.everQual || l.everQual; orig.everSale = orig.everSale || l.everSale;
+    orig.everQual = orig.everQual || l.everQual; orig.everSale = orig.everSale || l.everSale; orig.everBooked = orig.everBooked || l.everBooked;
     l.ch = CH.followup; l.why = `тот же клиент, что в сделке #${orig.id} (${orig.why.split(' · ')[0]}) — этап и бюджет засчитаны ей`;
     n++;
   }

@@ -232,7 +232,8 @@
     "qualifiedFromStage": "квал",
     "saleRule": "stage",
     "saleFromStage": "пришел в клинику",
-    "lostStagePattern": "(lost|cancel|отказ|отмен|no[ -]?show|не приш|закрыт|closed|declin|perdid|cancelad)"
+    "lostStagePattern": "(lost|cancel|отказ|отмен|no[ -]?show|не приш|закрыт|closed|declin|perdid|cancelad)",
+    "bookedFromStage": "записан"
   },
   "ai": {
     "enabled": false,
