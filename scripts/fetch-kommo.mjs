@@ -274,7 +274,7 @@ for (const l of rawLeads) {
     if (!why && tracking.length) { why = `Статистика: ${tracking.map(([k, v]) => `${k}=${String(v).slice(0, 24)}`).slice(0, 2).join(', ')}`; sure = true; }
     // тег, содержащий META («META», «META ADS»…), или название вида «NAD+ | META | ES»
     const metaTag = tags.find((t) => (C.metaTags || ['META']).some((m) => new RegExp(`(^|[^a-zа-я])${m}([^a-zа-я]|$)`, 'i').test(t)));
-    if (!why && metaTag) { why = `тег ${metaTag}`; sure = true; }
+    if (!why && metaTag) { why = `тег ${metaTag}${origin ? '' : ' (без чата — поставлен вручную)'}`; sure = true; }
     if (!why && nameMeta) { why = `название: ${l.name}`; sure = true; }
     if (!why && has(source, C.metaSourceKeywords)) { why = `источник: ${source}`; sure = true; }
     const utm = fields.utm_source || fields['utm source'];
@@ -456,6 +456,17 @@ console.log('🔖 Теги:'); [...tagCount].sort((a, b) => b[1] - a[1]).slice(0
 console.log('📥 Источники Kommo:'); [...srcCount].sort((a, b) => b[1] - a[1]).slice(0, 30).forEach(([t, n]) => console.log(`  ${t}: ${n}`));
 console.log('🏷️ Поля сделок:'); [...fieldNames].sort().forEach((f) => console.log(`  ${f}`));
 
+// Проверка «Записан в клинику»: кто был записан и где сейчас (только сделки с рекламы Meta, за весь период выгрузки)
+{
+  const META = new Set([1, 2, 3, 4]);
+  const b = leads.filter((l) => l.everBooked && META.has(l.ch));
+  const where = {}; b.forEach((l) => { const k = saleStages.has(l.status) ? 'пришли в клинику и дальше' : bookedStages.has(l.status) ? `сейчас на «${l.statusName}»` : lostStages.has(l.status) ? `после записи — отказ («${l.statusName}»)` : `вернули назад («${l.statusName}»)`; where[k] = (where[k] || 0) + 1; });
+  console.log(`📅 Были записаны в клинику (с рекламы Meta): ${b.length} → ${Object.entries(where).map(([k, v]) => `${k}: ${v}`).join(' · ')}`);
+  for (const l of b.filter((l) => !bookedStages.has(l.status) && !saleStages.has(l.status)).slice(0, 20)) {
+    const mv = (moves.get(l.id) || []).sort((x, y) => x[0] - y[0]);
+    console.log(`   #${l.id} · сейчас «${l.statusName}» · путь: ${mv.map((m) => statusNames[m[2]] || m[2]).join(' → ') || 'истории нет'}`);
+  }
+}
 // Отказы, засчитанные как квал: на каком квал-этапе были до отказа (для проверки)
 {
   const lostQ = leads.filter((l) => l.lost && l.everQual && l.ch <= 4);

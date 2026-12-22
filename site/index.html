@@ -342,7 +342,7 @@ html { background: var(--bg); }
 .ai-meta { font-size: 12px; color: var(--text-3); }
 .qm { display: inline-block; margin-left: 4px; font-size: 11px; font-weight: 600; color: var(--good); vertical-align: super; }
 .qbadge { font-size: 12px; font-weight: 600; white-space: nowrap; }
-.qbadge.q { color: var(--good); } .qbadge.ql { color: var(--s2); } .qbadge.s { color: var(--good); }
+.qbadge.q, .qbadge.b { color: var(--good); } .qbadge.bl { color: var(--s2); } .qbadge.ql { color: var(--s2); } .qbadge.s { color: var(--good); }
 /* ===== Капелька-талисман ===== */
 #drop { position: fixed; right: 18px; bottom: 18px; z-index: 60; width: 92px; height: 112px; perspective: 400px; user-select: none; }
 #drop.hidden { display: none; }
@@ -655,15 +655,16 @@ const MET = {
   cpkla:  { l: 'Цена лида с формы', hint: 'Расход кампаний, которые ведут в лид-форму ÷ лиды с формы', f: () => fmt.money, calc: (m) => div(typeSpend(m, 'form'), m.kla), low: 1, crm: 1 },
   kls:    { l: 'Лиды с сайта (CRM)', hint: 'Сделки Kommo с рекламы, ведущей на сайт (кампании SITE)', f: () => fmt.int, crm: 1 },
   cpkls:  { l: 'Цена лида с сайта', hint: 'Расход кампаний, которые ведут на сайт ÷ лиды с сайта', f: () => fmt.money, calc: (m) => div(typeSpend(m, 'site'), m.kls), low: 1, crm: 1 },
-  kll:    { l: 'Лиды CRM', hint: 'Все сделки Kommo с рекламы Meta: лиды с формы + лиды с сайта + переписки', f: () => fmt.int, calc: (m) => m.kl, crm: 1 },
+  kll:    { l: 'Лиды CRM', hint: 'Все сделки Kommo с рекламы Meta: лиды с формы + лиды с сайта + переписки + обращения с тегом META ADS, поставленным вручную', f: () => fmt.int, calc: (m) => m.kl, crm: 1 },
   klc:    { l: 'Переписки', hint: 'Сделки Kommo, которые пришли перепиской с рекламы Meta: WhatsApp, Instagram Direct, Messenger. Заявки с формы и сайта сюда не входят', f: () => fmt.int, crm: 1 },
   cpklc:  { l: 'Цена переписки', hint: 'Расход только кампаний переписок (цель MESSAGE или ад-сет ведёт в WhatsApp / Messenger / Instagram Direct) ÷ переписки из Kommo. Расход лид-форм, сайта и других кампаний не входит', f: () => fmt.money, calc: (m) => div(typeSpend(m, 'msg'), m.klc), low: 1, crm: 1 },
+  klm:    { l: 'Обращения вручную (тег META)', hint: 'Сделки без лид-формы и без чата, которым менеджер вручную поставил тег META ADS (звонок, визит, мессенджер вне Kommo). Входят в «Лиды CRM», но не в «Переписки»', f: () => fmt.int, crm: 1 },
   kl:     { l: 'Лиды', hint: 'Сделки Kommo, которые разбор определил как пришедшие с рекламы Meta (см. блок «Источники сделок»)', f: () => fmt.int, crm: 1 },
   kq:     { l: 'Квал. лиды', hint: 'Сделки, которые есть или были на этапе «Квалифицированный лид» или правее (даже если потом ушли в отказ)', f: () => fmt.int, crm: 1 },
   kqp:    { l: '% квала из лидов', hint: 'Квал. лиды ÷ лиды CRM (все сделки с рекламы Meta)', f: () => fmt.pct, calc: (m) => div(m.kq, m.kl), crm: 1 },
   cpkq:   { l: 'Стоимость квал. лида', hint: 'Расход только кампаний на лиды (лид-форма, сайт, переписки) ÷ квал. лиды. Вовлечённость, подписчики, трафик и другие цели не входят', f: () => fmt.money, calc: (m) => div(leadSpend(m), m.kq), low: 1, crm: 1 },
   kw:     { l: 'Продажи · пришли в клинику', hint: 'Продажа = сделка с рекламы Meta есть или была на этапе «Пришёл в клинику» или правее (даже если потом ушла в отказ)', f: () => fmt.int, crm: 1 },
-  kb:     { l: 'Записаны в клинику', hint: 'Сделки с рекламы Meta, которые есть или были на этапе «Записан в клинику» или правее (даже если потом отказ)', f: () => fmt.int, crm: 1 },
+  kb:     { l: 'Записаны в клинику', hint: 'Сделки с рекламы Meta (созданные в выбранный период), которые есть или были на этапе «Записан в клинику» или правее: сейчас записаны + пришли + те, кто был записан, но потом отказ/вернули назад', f: () => fmt.int, crm: 1 },
   kbl:    { l: '% записанных из лидов', hint: 'Записаны в клинику ÷ лиды CRM', f: () => fmt.pct, calc: (m) => div(m.kb, m.kl), crm: 1 },
   kbq:    { l: '% записанных из квала', hint: 'Записаны в клинику ÷ квал. лиды', f: () => fmt.pct, calc: (m) => div(m.kb, m.kq), crm: 1 },
   kwl:    { l: '% пришедших из лидов', hint: 'Пришли в клинику ÷ лиды CRM', f: () => fmt.pct, calc: (m) => div(m.kw, m.kl), crm: 1 },
@@ -675,7 +676,7 @@ const MET = {
 };
 const val = (m, k) => (MET[k].calc ? MET[k].calc(m) : m[k]);
 const RESULT_UNIT = { conv: 'перепис.', lead: 'лидов', sl: 'лидов с сайта', link: 'кликов', fol: 'подпис.', clicks: 'кликов', impr: 'показов', pv: 'посещ.' };
-const z = () => ({ spend: 0, impr: 0, clicks: 0, link: 0, conv: 0, repl: 0, lead: 0, fol: 0, pv: 0, sl: 0, kla: 0, kls: 0, klc: 0, kb: 0, kl: 0, km: 0, ki: 0, kq: 0, kw: 0, kr: 0, cs: null });
+const z = () => ({ spend: 0, impr: 0, clicks: 0, link: 0, conv: 0, repl: 0, lead: 0, fol: 0, pv: 0, sl: 0, kla: 0, kls: 0, klc: 0, klm: 0, kb: 0, kl: 0, km: 0, ki: 0, kq: 0, kw: 0, kr: 0, cs: null });
 function mergeM(m, x) {
   for (const f in m) {
     if (f === 'cs') { if (x.cs) { m.cs ||= new Set(); x.cs.forEach((c) => m.cs.add(c)); } }
@@ -706,7 +707,8 @@ function typeSpend(m, type) {
   let s = 0; for (const c in m.cm) if (CTYPE[c] === type) s += m.cm[c];
   return s;
 }
-const leadType = (l) => { const c = leadCamp(l); return c && CTYPE[c] === 'site' ? 'site' : (l[7] || 1) === 1 ? 'form' : 'msg'; };
+// form — лид-форма, site — сайт, msg — пришёл чатом (WhatsApp/Instagram/Messenger), manual — без чата и без формы: менеджер вручную поставил тег META ADS
+const leadType = (l) => { const c = leadCamp(l); return c && CTYPE[c] === 'site' ? 'site' : (l[7] || 1) === 1 ? 'form' : (l[16] ?? 1) ? 'msg' : 'manual'; };
 function cpsOf(m) {
   if (!m.ck || !m.cm) return null;
   let spend = 0, sales = 0;
@@ -714,10 +716,10 @@ function cpsOf(m) {
   return sales ? spend / sales : null;
 }
 function addM(m, r, o, cid) { if (cid) { m.cm ||= {}; m.cm[cid] = (m.cm[cid] || 0) + r[o]; } m.spend += r[o]; m.impr += r[o + 1]; m.clicks += r[o + 2]; m.link += r[o + 3]; m.conv += r[o + 4]; m.repl += r[o + 5]; m.lead += r[o + 6]; m.fol += r[o + 7]; m.pv += r[o + 8] || 0; m.sl += r[o + 9] || 0; }
-const CH_LABEL = { 1: 'Meta · лид-форма', 2: 'Meta · реклама → WhatsApp', 3: 'Meta · реклама → Instagram', 4: 'Meta · реклама → Messenger / прочее', 5: 'Instagram Direct (органика)', 6: 'WhatsApp (органика)', 7: 'Сайт', 8: 'Другое', 9: 'Facebook Messenger', 10: 'Telegram', 11: 'Google', 12: 'Комментарии Instagram (не лиды)', 13: 'Дубли (исключены)', 14: 'Тестовые (исключены)', 15: 'Возможно реклама (проверить)', 16: 'Переписка после заявки (тот же клиент)', 17: 'Реклама не подтверждена Meta (проверить)' };
+const CH_LABEL = { 1: 'Meta · лид-форма', 2: 'Meta · реклама → WhatsApp', 3: 'Meta · реклама → Instagram', 4: 'Meta · Messenger / тег META ADS вручную', 5: 'Instagram Direct (органика)', 6: 'WhatsApp (органика)', 7: 'Сайт', 8: 'Другое', 9: 'Facebook Messenger', 10: 'Telegram', 11: 'Google', 12: 'Комментарии Instagram (не лиды)', 13: 'Дубли — все сделки Kommo с отметкой «дубль» (любой канал)', 14: 'Тестовые (исключены)', 15: 'Возможно реклама (проверить)', 16: 'Переписка после заявки (тот же клиент)', 17: 'Реклама не подтверждена Meta (проверить)' };
 const EXCLUDED_CH = new Set([12, 13, 14, 16]);
 const isMetaLead = (l) => (l[7] || 1) <= 4;
-function addK(m, l) { if (l[4] === 2) { const c = leadCamp(l); if (c) { m.ck ||= {}; m.ck[c] = (m.ck[c] || 0) + 1; } } m.kl++; const q = l[4] === 1 || l[4] === 2, t = leadType(l); if (l[14] || l[4] === 2) m.kb++; if (t === 'site') m.kls++; else if (t === 'form') m.kla++; else m.klc++; if (q) m.kq++; if (l[4] === 2) { m.kw++; m.kr += l[5] || 0; if (l[6]) (m.cs ||= new Set()).add(l[6]); } }
+function addK(m, l) { if (l[4] === 2) { const c = leadCamp(l); if (c) { m.ck ||= {}; m.ck[c] = (m.ck[c] || 0) + 1; } } m.kl++; const q = l[4] === 1 || l[4] === 2, t = leadType(l); if (l[14] || l[4] === 2) m.kb++; if (t === 'site') m.kls++; else if (t === 'form') m.kla++; else if (t === 'manual') m.klm++; else m.klc++; if (q) m.kq++; if (l[4] === 2) { m.kw++; m.kr += l[5] || 0; if (l[6]) (m.cs ||= new Set()).add(l[6]); } }
 // LTV: вся выручка клиента (все его оплаченные сделки за загруженный период) ÷ число клиентов, пришедших с рекламы
 let REV_BY_CONTACT = new Map();
 function ltvOf(m) {
@@ -952,7 +954,7 @@ function kpiList() {
   const k = ['spend', 'impr', 'cpm', 'link', 'ctr', 'cpc', 'ctrall', 'cpcall'];
   // Лиды: из Meta (лид-формы, пиксель сайта) и из Kommo (сверяются). Переписки — только из Kommo
   k.push('lead', 'cplead', 'sl', 'cpsl');
-  if (HAS_K()) k.push('klc', 'cpklc', 'kll', 'kq', 'kqp', 'cpkq', 'kb', 'kbl', 'kbq', 'kw', 'kwl', 'kwp', 'kwb', 'cpkw', 'kr', 'ltv');
+  if (HAS_K()) k.push('klc', 'cpklc', 'klm', 'kll', 'kq', 'kqp', 'cpkq', 'kb', 'kbl', 'kbq', 'kw', 'kwl', 'kwp', 'kwb', 'cpkw', 'kr', 'ltv');
   else k.push('conv', 'cpconv');
   k.push('fol', 'cpfol', 'pv', 'cppv');
   return k.filter((x) => MET[x]);
@@ -978,9 +980,9 @@ function renderKpis(cur, prev) {
     h('div', { class: 'crm-off-t', text: 'Появятся после подключения Kommo: добавьте секреты KOMMO_DOMAIN и KOMMO_TOKEN' })));
 }
 
-const DEFAULT_COLS = ['spend', 'impr', 'cpm', 'link', 'ctr', 'cpc', 'ctrall', 'cpcall', 'conv', 'cpconv', 'lead', 'cplead', 'sl', 'cpsl', 'fol', 'pv', 'kla', 'kls', 'klc', 'cpklc', 'kll', 'kq', 'kqp', 'cpkq', 'kb', 'kbl', 'kbq', 'kw', 'kwl', 'kwp', 'kwb', 'cpkw', 'ltv'];
-let COLS = (() => { try { const v = JSON.parse(localStorage.getItem('dim_cols10')); if (Array.isArray(v) && v.length) return v; } catch {} return DEFAULT_COLS; })();
-const saveCols = () => { try { localStorage.setItem('dim_cols10', JSON.stringify(COLS)); } catch {} };
+const DEFAULT_COLS = ['spend', 'impr', 'cpm', 'link', 'ctr', 'cpc', 'ctrall', 'cpcall', 'conv', 'cpconv', 'lead', 'cplead', 'sl', 'cpsl', 'fol', 'pv', 'kla', 'kls', 'klc', 'cpklc', 'klm', 'kll', 'kq', 'kqp', 'cpkq', 'kb', 'kbl', 'kbq', 'kw', 'kwl', 'kwp', 'kwb', 'cpkw', 'ltv'];
+let COLS = (() => { try { const v = JSON.parse(localStorage.getItem('dim_cols11')); if (Array.isArray(v) && v.length) return v; } catch {} return DEFAULT_COLS; })();
+const saveCols = () => { try { localStorage.setItem('dim_cols11', JSON.stringify(COLS)); } catch {} };
 function dimCols(crm) {
   return Object.keys(MET).filter((k) => COLS.includes(k) && (!MET[k].crm || crm));
 }
@@ -1229,9 +1231,9 @@ const plural = (n, a, b, c) => { const m10 = n % 10, m100 = n % 100; return m10 
 const STAGE_LABEL = ['В работе', 'Квалифицирован', 'Продажа', 'Отказ'];
 // Был ли лид в квале: «✓ квал» — сейчас на квал-этапе; «✓ был в квале → отказ» — дошёл до квала и потом ушёл в отказ
 const isLostNow = (l) => { const st = (D.kommo?.stages || []).find((x) => x[0] === l[12]); return st ? st[4] === 'l' : /отказ|lost|cancel/i.test(l[10] || ''); };
-const qualState = (l) => (l[4] === 2 ? 's' : l[4] === 1 ? (isLostNow(l) ? 'ql' : 'q') : '');
-const QUAL_TXT = { s: '💰 продажа', q: '✓ квал', ql: '✓ был в квале → отказ', '': '—' };
-const qualBadge = (l) => h('span', { class: 'qbadge ' + qualState(l), text: QUAL_TXT[qualState(l)], title: qualState(l) === 'ql' ? 'Сделка доходила до квал-этапа, потом ушла в отказ — засчитана в квал. лиды' : '' });
+const qualState = (l) => (l[4] === 2 ? 's' : l[14] ? (isLostNow(l) ? 'bl' : 'b') : l[4] === 1 ? (isLostNow(l) ? 'ql' : 'q') : '');
+const QUAL_TXT = { s: '💰 пришёл в клинику', b: '📅 записан', bl: '📅 был записан → отказ', q: '✓ квал', ql: '✓ был в квале → отказ', '': '—' };
+const qualBadge = (l) => { const st = qualState(l); const txt = st === 'b' && !/записан/i.test(l[10] || '') ? `📅 был записан → ${l[10]}` : QUAL_TXT[st]; return h('span', { class: 'qbadge ' + st, text: txt, title: st === 'ql' ? 'Доходил до квал-этапа, потом отказ — засчитан в квал. лиды' : st === 'bl' || st === 'b' ? 'Был на этапе «Записан в клинику» — засчитан в «Записаны в клинику»' : '' }); };
 const chColor = (ch) => (ch <= 4 ? css('--s1') : ch === 17 ? css('--bad') : ch === 15 ? css('--s2') : ch === 5 ? css('--s3') : ch === 6 ? css('--s4') : ch === 11 ? css('--s2') : css('--s-other'));
 const SRC = { ch: 'meta', attr: 'all', limit: 50 };
 function renderSources() {
@@ -1286,7 +1288,7 @@ function renderSources() {
     dt.tBodies[0].append(h('tr', {},
       h('td', { class: 'l num nw', text: fmt.date(l[0]) }), h('td', { class: 'l nw' }, link),
       h('td', { class: 'l nw', title: 'Сверка с лид-формами и кабинетом Meta', text: l[11] === 1 ? '✅ Meta' : l[7] === 17 ? '⚠️ нет в Meta' : l[7] === 14 ? '🧪 тест' : isMetaLead(l) ? '· не сверено' : '—' }),
-      h('td', { class: 'l' }, dot, CH_LABEL[l[7] || 1] || ''), h('td', { class: 'why', text: l[9] || '—' }),
+      h('td', { class: 'l' }, dot, CH_LABEL[l[7] || 1] || ''), h('td', { class: 'why' }, l[9] || '—', l[15] ? [' · дублирует ', h('a', { href: `https://${D.kommo.domain}/leads/detail/${l[15][0]}`, target: '_blank', rel: 'noopener', text: `#${l[15][0]} ↗` }), ` (${l[15][1]}, этап «${l[15][2]}»)`] : null),
       h('td', { class: 'l', text: camp ? D.campaigns[camp]?.n || camp : (isMetaLead(l) ? 'не привязана' : '—') }),
       h('td', { class: 'l', text: l[10] || STAGE_LABEL[l[4]] || '' }), h('td', { class: 'l' }, isMetaLead(l) ? qualBadge(l) : '—'), h('td', { class: 'num', text: l[5] ? fmt.money0(l[5]) : '—' })));
   }
@@ -1407,11 +1409,19 @@ function renderLfList(F) {
   const kLink = (id) => h('a', { href: `https://${D.kommo.domain}/leads/detail/${id}`, target: '_blank', rel: 'noopener', text: `#${id} ↗` });
   const why = (f) => {
     if (f[10]) return 'органическая заявка — форму заполнили не из рекламы';
-    if (f[4] && f[11] === 13) { const dl = dealById.get(f[4]); return `сделка найдена, но в Kommo помечена как дубль — ${dl?.[9] || 'причина отказа / тег «Дубль»'}${dl?.[10] ? ` · этап: ${dl[10]}` : ''}`; }
+    if (f[4] && f[11] === 13) {
+      const dl = dealById.get(f[4]), o = dl?.[15];
+      return h('span', {}, `сделка #${f[4]} помечена в Kommo как дубль (${(dl?.[9] || '').replace(/^дубль \(|\) — не учитывается$/g, '') || 'причина отказа «Дубль»'})`,
+        o ? h('span', {}, ' · дублирует ', kLink(o[0]), ` — ${o[1]}, создана ${fmt.date(o[3])}, этап «${o[2]}»`) : ' · исходная сделка не найдена (у дубля нет общего контакта/телефона/email с другой сделкой)');
+    }
     if (f[4] && f[11] === 14) return 'сделка найдена, но тестовая';
-    if (f[4]) return `нашлась в CRM по ${f[15] || 'Lead ID'}`;
+    if (f[4]) return `нашлась в CRM по ${({ 'телефон': 'телефону' })[f[15]] || f[15] || 'Lead ID'}`;
     if (f[14]) return `тот же ${f[14][2]}${f[14][2] === 'телефон' && f[8] ? ` (··${f[8]})` : ''}, что у заявки от ${fmt.date(f[14][1])} (Lead ID …${String(f[14][0]).slice(-5)})`;
-    if (f[13]) return 'тот же телефон или email, что у сделки, которая уже записана на другую заявку этого человека';
+    if (f[13]) {
+      const twin = (D.recon?.forms || []).find((g) => g[4] === f[13] && g[5] !== f[5]);
+      return twin ? `тот же телефон ··${f[8] || '?'} (совпали последние 9 цифр), что у заявки от ${fmt.date(twin[0])}${twin[6] ? ` ${twin[6]}` : ''} «${twin[7] || 'форма'}» (Lead ID …${String(twin[5]).slice(-5)}) — в сделку записана она`
+        : `тот же телефон ··${f[8] || '?'} (последние 9 цифр) или email, что у сделки #${f[13]}`;
+    }
     return f[9]?.length ? 'похожая сделка без Lead ID — проверьте' : 'похожих сделок нет — скорее всего, не дошла до Kommo';
   };
   const deal = (f) => {
@@ -1426,38 +1436,39 @@ function renderLfList(F) {
     h('td', { class: 'l nw', text: fmt.date(f[0]) + (f[6] ? `, ${f[6]}` : '') }), h('td', { class: 'l nw num', text: f[5] }),
     h('td', { class: 'l nw num', text: f[8] ? `··${f[8]}` : '—' }), h('td', { class: 'l', text: f[7] || '—' }),
     h('td', { class: 'l', text: [D.ads[f[1]]?.n || f[1], D.adsets[f[2]]?.n].filter(Boolean).join(' · ') || '—' }),
-    h('td', { class: 'l nw' }, deal(f)), h('td', { class: 'why', text: why(f) })));
+    h('td', { class: 'l nw' }, deal(f)), (() => { const w = why(f); return typeof w === 'string' ? h('td', { class: 'why', text: w }) : h('td', { class: 'why' }, w); })()));
   if (!list.length) t.tBodies[0].append(h('tr', {}, h('td', { colspan: 7, style: 'text-align:left;color:var(--text-3)', text: 'Заявок нет' })));
 }
 function renderRecon() {
   const t = $('#reconTbl'); t.tHead.textContent = ''; t.tBodies[0].textContent = ''; t.tFoot.textContent = '';
   const R = D.recon || { access: null, forms: [] };
   const byC = new Map();
-  const g = (c) => { if (!byC.has(c)) byC.set(c, { ads: 0, forms: 0, matched: 0, miss: 0, crm: 0, crmOk: 0, crmBad: 0 }); return byC.get(c); };
+  const g = (c) => { if (!byC.has(c)) byC.set(c, { ads: 0, forms: 0, matched: 0, dup: 0, rep: 0, miss: 0, crmF: 0, crmC: 0, crmM: 0, crm: 0, crmOk: 0, crmBad: 0 }); return byC.get(c); };
   for (const r of D.rows) { if (r[0] < S.from || r[0] > S.to || !r[8]) continue; const c = D.ads[r[1]]?.c; if (c && passCamp(c)) g(c).ads += r[8]; }
-  for (const f of R.forms || []) { if (f[10] || f[0] < S.from || f[0] > S.to || !f[3] || !passCamp(f[3])) continue; const x = g(f[3]); x.forms++; f[4] ? x.matched++ : f[12] ? x.matched++ : x.miss++; }
+  for (const f of R.forms || []) { if (f[10] || f[0] < S.from || f[0] > S.to || !f[3] || !passCamp(f[3])) continue; const x = g(f[3]); x.forms++; if (f[4] && f[11] === 13) x.dup++; else if (f[4] && f[11] !== 14) x.matched++; else if (!f[4] && f[12]) x.rep++; else if (!f[4]) x.miss++; }
   if (HAS_K()) for (const l of D.kommo.leads) {
     if (l[0] < S.from || l[0] > S.to) continue;
     const c = leadCamp(l);
-    if (isMetaLead(l) && c && passCamp(c)) { const x = g(c); x.crm++; if (l[11] === 1) x.crmOk++; }
+    if (isMetaLead(l) && c && passCamp(c)) { const x = g(c); x.crm++; { const t = leadType(l); t === 'manual' ? x.crmM++ : t === 'msg' ? x.crmC++ : x.crmF++; } if (l[11] === 1) x.crmOk++; }
     if (l[7] === 17 && c && passCamp(c)) g(c).crmBad++;
   }
   const cols = [['Лиды в кабинете', 'ads', 'Сколько лидов (форм) насчитал Ads Manager'], ['Заявки в лид-формах', 'forms', 'Реальные заявки из лид-форм Meta (API), без тестовых'],
-    ['Нашлись в CRM', 'matched', 'Заявка из лид-формы найдена в Kommo по Lead ID или телефону'], ['Нет в CRM', 'miss', 'Заявка есть в лид-форме Meta, но в Kommo её нет — потерянный лид'],
-    ['Сделки CRM с рекламы', 'crm', 'Сделки Kommo, привязанные к кампании'], ['из них ✅ подтверждены Meta', 'crmOk', ''], ['⚠️ Не подтверждены', 'crmBad', 'Сделка выглядит как реклама, но Meta её не подтверждает']];
+    ['= нашлись в CRM', 'matched', 'Заявка найдена в Kommo по Lead ID, телефону или email, сделка рабочая'], ['+ сделка помечена «дубль»', 'dup', 'Заявка найдена, но её сделку менеджер закрыл как дубль'],
+    ['+ повторные', 'rep', 'Тот же телефон/email уже есть в другой заявке, а сделка в Kommo одна'], ['+ нет в CRM', 'miss', 'Заявка есть в лид-форме Meta, но в Kommo её нет — потерянный лид'],
+    ['Сделки CRM: с лид-форм', 'crmF', 'Сделки Kommo «Meta · лид-форма» этой кампании'], ['Сделки CRM: переписки', 'crmC', 'Сделки Kommo из переписок с рекламы этой кампании'], ['Сделки CRM: тег вручную', 'crmM', 'Сделки без формы и без чата с тегом META ADS, поставленным вручную'], ['Сделки CRM всего', 'crm', 'Сделки с лид-форм + переписки + тег вручную'], ['из них ✅ подтверждены Meta', 'crmOk', ''], ['⚠️ Не подтверждены', 'crmBad', 'Сделка выглядит как реклама, но Meta её не подтверждает']];
   t.tHead.append(h('tr', {}, h('th', { class: 'dimc', text: 'Кампания' }), cols.map(([l, , hint]) => h('th', { text: l, title: hint || null }))));
-  const tot = { ads: 0, forms: 0, matched: 0, miss: 0, crm: 0, crmOk: 0, crmBad: 0 };
+  const tot = { ads: 0, forms: 0, matched: 0, dup: 0, rep: 0, miss: 0, crmF: 0, crmC: 0, crmM: 0, crm: 0, crmOk: 0, crmBad: 0 };
   [...byC.entries()].filter(([, x]) => x.ads || x.forms || x.crm || x.crmBad).sort((a, b) => b[1].ads - a[1].ads).forEach(([c, x]) => {
     for (const k in tot) tot[k] += x[k];
     t.tBodies[0].append(h('tr', {}, h('td', { class: 'dimc' }, h('b', { text: D.campaigns[c]?.n || c })),
       cols.map(([, k]) => h('td', { class: 'num', style: (k === 'miss' || k === 'crmBad') && x[k] ? 'color:var(--bad);font-weight:700' : null,
-        text: R.access === false && ['forms', 'matched', 'miss'].includes(k) ? '—' : fmt.int(x[k]) }))));
+        text: R.access === false && ['forms', 'matched', 'dup', 'rep', 'miss'].includes(k) ? '—' : fmt.int(x[k]) }))));
   });
-  if (!t.tBodies[0].children.length) t.tBodies[0].append(h('tr', {}, h('td', { colspan: 8, style: 'text-align:left;color:var(--text-3)', text: 'Нет лидов за период' })));
-  t.tFoot.append(h('tr', {}, h('td', { class: 'dimc', text: 'Итого' }), cols.map(([, k]) => h('td', { class: 'num', text: R.access === false && ['forms', 'matched', 'miss'].includes(k) ? '—' : fmt.int(tot[k]) }))));
+  if (!t.tBodies[0].children.length) t.tBodies[0].append(h('tr', {}, h('td', { colspan: 13, style: 'text-align:left;color:var(--text-3)', text: 'Нет лидов за период' })));
+  t.tFoot.append(h('tr', {}, h('td', { class: 'dimc', text: 'Итого' }), cols.map(([, k]) => h('td', { class: 'num', text: R.access === false && ['forms', 'matched', 'dup', 'rep', 'miss'].includes(k) ? '—' : fmt.int(tot[k]) }))));
   $('#reconNote').textContent = R.access === false
     ? '⚠️ Лид-формы Meta не читаются — нужен токен с правом leads_retrieval и доступом к Странице (README, шаг 2б). Пока сверка только «кабинет ↔ CRM».'
-    : R.access ? 'Разница «Лиды в кабинете» и «Заявки в лид-формах» — нормальна в пределах нескольких штук (атрибуция Meta, удалённые заявки).' : 'Лид-формы ещё не выгружались.';
+    : R.access ? 'Заявки в лид-формах = нашлись в CRM + сделка «дубль» + повторные + нет в CRM — сумма всегда сходится. «Сделки CRM» — это сделки в Kommo (заявки минус дубли и повторы, плюс переписки), поэтому их число другое.' : 'Лид-формы ещё не выгружались.';
   // потерянные
   // путь заявок из лид-форм за период: всего → органика → с рекламы → в CRM / дубли / тест / повторные / нет в CRM
   {
@@ -1475,7 +1486,7 @@ function renderRecon() {
       return el;
     };
     if (R.access) box.append(item(c.all, 'заявок в лид-формах', '', 'all'), item(c.org, 'органика (не с рекламы)', 'mute', 'org'), item(c.ads, 'с рекламы', '', 'ads'),
-      item(c.crm, 'нашлись в CRM', 'ok', 'crm'), item(c.rep, 'повторные от того же человека', 'mute', 'rep'), item(c.dup, 'в CRM как дубль', 'mute', 'dup'), item(c.test, 'тестовые', 'mute', 'test'), item(c.miss, 'нет в CRM', c.miss ? 'bad' : '', 'miss'),
+      item(c.crm, 'нашлись в CRM', 'ok', 'crm'), item(c.rep, 'повторные от того же человека', 'mute', 'rep'), item(c.dup, 'заявки формы, чья сделка помечена «дубль»', 'mute', 'dup'), item(c.test, 'тестовые', 'mute', 'test'), item(c.miss, 'нет в CRM', c.miss ? 'bad' : '', 'miss'),
       ...(crmForm != null ? [item(crmForm, 'сделок «Meta · лид-форма» в CRM')] : []));
     renderLfList(F);
   }
@@ -1616,7 +1627,7 @@ function renderDev() {
     const k = c || '__none';
     if (!crmC.has(k)) crmC.set(k, { kl: 0, kq: 0, kw: 0, kr: 0, pl: new Map() });
     const cc = crmC.get(k); add(cc);
-    const pk = leadType(l) === 'site' ? 'Сайт' : PLACE[l[7] || 1]; if (!cc.pl.has(pk)) cc.pl.set(pk, { kl: 0, kq: 0, kw: 0, kr: 0 }); add(cc.pl.get(pk));
+    const pk = leadType(l) === 'site' ? 'Сайт' : leadType(l) === 'manual' ? 'Вручную (тег META ADS)' : PLACE[l[7] || 1]; if (!cc.pl.has(pk)) cc.pl.set(pk, { kl: 0, kq: 0, kw: 0, kr: 0 }); add(cc.pl.get(pk));
   }
   const t = $('#devTbl'); t.tHead.textContent = ''; t.tBodies[0].textContent = ''; t.tFoot.textContent = '';
   let note = '';

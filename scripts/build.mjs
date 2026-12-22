@@ -449,7 +449,8 @@ if (kommo.enabled) {
     // [дата, ad_id, adset_id, campaign_id, этап(0 новый,1 квал,2 продажа,3 отказ), сумма, id контакта, канал, id сделки, причина, этап в Kommo, сверено с Meta (1/0), id этапа]
     // путь по воронке: «Новые заявки → Обработка заявки (3 дек) → Отказ (5 дек)»
     const path = l.path?.length ? [l.path[0][1] || null, ...l.path.map((m) => `${m[2]} (${m[0].slice(8, 10)}.${m[0].slice(5, 7)})`)].filter(Boolean).join(' → ') : '';
-    leads.push([l.d, ad, adset, campaign, stageOf(l), l.price, l.contact || null, ch, l.id, why, l.statusName || '', verify, l.status, path + (l.qualWhy ? ` · ✓ квал: ${l.qualWhy}` : ''), (l.everBooked || stageOf(l) === 2) ? 1 : 0]);
+    leads.push([l.d, ad, adset, campaign, stageOf(l), l.price, l.contact || null, ch, l.id, why, l.statusName || '', verify, l.status, path + (l.qualWhy ? ` · ✓ квал: ${l.qualWhy}` : ''), (l.everBooked || stageOf(l) === 2) ? 1 : 0,
+      null, ['wa', 'ig', 'fb', 'tg'].includes(l.origin) ? 1 : 0]); // [15] исходная сделка дубля, [16] пришла чатом
   }
   { // диагностика шаблонов без текстов клиентов (логи Actions могут быть публичными)
     const inRange = kommo.leads.filter((l) => l.d >= meta.range.since && l.d <= meta.range.until);
@@ -492,6 +493,25 @@ function lfCandidates(x) {
 
 // канал сделки после разбора (для сверки) и повторные заявки одного человека (тот же телефон/email раньше в формах)
 const leadCh = new Map(leads.map((x) => [x[8], x[7]]));
+// Дубль → какую сделку он дублирует: другая сделка того же контакта / телефона / email, не дубль, самая ранняя
+{
+  const kById = new Map(kommo.leads.map((l) => [l.id, l]));
+  const keyOf = new Map(kommo.leads.map((l) => [l.id, dealKeys(l)]));
+  const orig = new Map();
+  for (const x of leads) {
+    if (x[7] !== 13) continue;
+    const l = kById.get(x[8]); if (!l) continue;
+    const k = keyOf.get(l.id);
+    const cands = kommo.leads.filter((o) => o.id !== l.id && leadCh.get(o.id) !== 13 && (
+      (l.contact && o.contact === l.contact) || [...k.phones].some((p) => keyOf.get(o.id).phones.has(p)) || [...k.emails].some((e) => keyOf.get(o.id).emails.has(e))));
+    if (!cands.length) continue;
+    cands.sort((a, b) => (a.d < b.d ? -1 : 1));
+    const o = cands[0], how = l.contact && o.contact === l.contact ? 'тот же контакт' : [...k.phones].some((p) => keyOf.get(o.id).phones.has(p)) ? 'тот же телефон' : 'тот же email';
+    orig.set(l.id, [o.id, how, o.statusName || '', o.d]);
+  }
+  for (const x of leads) if (orig.has(x[8])) x[15] = orig.get(x[8]);
+  console.log(`🔁 Дубли: ${leads.filter((x) => x[7] === 13).length}, у ${orig.size} найдена исходная сделка`);
+}
 const data = {
   v: 1,
   generatedAt: new Date().toISOString(),
