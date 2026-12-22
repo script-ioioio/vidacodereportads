@@ -298,14 +298,17 @@ const LFsorted = [...LF.leads].sort((a, b) => (a.d + (a.t || '')).localeCompare(
 const lfByPhone = new Map(); LFsorted.forEach((x) => { if (x.phone && !x.organic && !lfByPhone.has(x.phone)) lfByPhone.set(x.phone, x); });
 const lfByEmail = new Map(); LFsorted.forEach((x) => { if (x.email && !x.organic && !lfByEmail.has(x.email)) lfByEmail.set(x.email, x); });
 // повторные заявки одного человека (тот же телефон/email уже оставлял заявку раньше)
-const lfRepeat = new Set();
+const lfRepeat = new Map(); // повторная заявка → [первая заявка этого человека, по чему совпало]
 {
-  const seen = new Set();
+  const seen = new Map();
   for (const x of [...LF.leads].sort((a, b) => (a.d + (a.t || '')).localeCompare(b.d + (b.t || '')))) {
-    const k = x.phone || x.email; if (!k || x.organic) continue;
-    if (seen.has(k)) lfRepeat.add(x.id); else seen.add(k);
+    if (x.organic) continue;
+    const prev = (x.phone && seen.get('p' + x.phone)) || (x.email && seen.get('e' + x.email));
+    if (prev) { lfRepeat.set(x.id, [prev.id, x.phone && seen.get('p' + x.phone) ? 'телефон' : 'email']); continue; }
+    if (x.phone) seen.set('p' + x.phone, x); if (x.email) seen.set('e' + x.email, x);
   }
 }
+const lfHow = new Map(); // заявка → как нашлась в CRM (Lead ID / телефон / email)
 // всё, что есть у сделки для сверки: Lead ID в любом виде («l:123…», «123.0»), телефоны из контакта и из полей (Phone CAPI и т. п.), email из полей
 function dealKeys(l) {
   const phones = new Set(l.phones || []);
@@ -356,9 +359,9 @@ if (kommo.enabled) {
       // одна заявка — одна сделка; дата сделки в пределах 3 дней от заявки
       const near = (x) => x && Math.abs((new Date(x.d) - new Date(l.d)) / 864e5) <= 3;
       const lf = mlf && !mlf.organic && !matchedLf.has(mlf.id) ? mlf : null;
-      if (lf && [13, 14].includes(l.ch)) { matchedLf.set(lf.id, l.id); }
+      if (lf && [13, 14].includes(l.ch)) { matchedLf.set(lf.id, l.id); lfHow.set(lf.id, mhow); }
       else if (lf) {
-        verify = 1; matchedLf.set(lf.id, l.id);
+        verify = 1; matchedLf.set(lf.id, l.id); lfHow.set(lf.id, mhow);
         vwhy = `✅ заявка есть в лид-форме Meta (${mhow})`;
         hit = meta.ads[lf.ad] ? { ad: lf.ad } : meta.adsets[lf.adset] ? { adset: lf.adset } : meta.campaigns[lf.campaign] ? { campaign: lf.campaign } : null;
         how = 'лид-форма Meta'; chOverride = 1;
@@ -461,7 +464,7 @@ if (kommo.enabled) {
   console.log(`🔗 Kommo: сделок с рекламы Meta ${metaLeads} (подтверждено Meta: ${verified}), привязано к кампании ${attributed}; не подтверждено: ${unverified}; всего ${leads.length}`);
   const missing = LF.leads.filter((x) => !x.organic && !matchedLf.has(x.id) && !lfSamePerson.has(x.id) && !lfRepeat.has(x.id)).length;
   const withPh = kommo.leads.filter((l) => l.phones?.length).length;
-  if (LF.access) console.log(`📝 Заявок из лид-форм Meta нет в CRM: ${missing} · повторные заявки того же человека: ${new Set([...lfSamePerson.keys(), ...lfRepeat]).size} · сделок Kommo с телефоном: ${withPh} из ${kommo.leads.length}`);
+  if (LF.access) console.log(`📝 Заявок из лид-форм Meta нет в CRM: ${missing} · повторные заявки того же человека: ${new Set([...lfSamePerson.keys(), ...lfRepeat.keys()]).size} · сделок Kommo с телефоном: ${withPh} из ${kommo.leads.length}`);
   // диагностика: почему заявка не нашлась (без телефонов в логе — только последние 4 цифры)
   if (LF.access) {
     const all = kommo.leads.map((l) => ({ l, k: dealKeys(l) }));
@@ -511,7 +514,9 @@ const data = {
     // …, органическая (1/0), канал найденной сделки (13 — дубль, 14 — тест), повторная заявка того же человека (1/0)
     forms: LF.leads.filter((x) => x.d >= meta.range.since).map((x) => [x.d, x.ad, x.adset, x.campaign || meta.ads[x.ad]?.c || null, matchedLf.get(x.id) || null, x.id,
       x.t || null, (LF.forms || {})[x.form] || null, x.phone ? x.phone.slice(-4) : null, matchedLf.get(x.id) || x.organic ? null : lfCandidates(x),
-      x.organic ? 1 : 0, matchedLf.get(x.id) ? (leadCh.get(matchedLf.get(x.id)) ?? null) : null, lfRepeat.has(x.id) || lfSamePerson.has(x.id) ? 1 : 0, lfSamePerson.get(x.id) || null]) },
+      x.organic ? 1 : 0, matchedLf.get(x.id) ? (leadCh.get(matchedLf.get(x.id)) ?? null) : null, lfRepeat.has(x.id) || lfSamePerson.has(x.id) ? 1 : 0, lfSamePerson.get(x.id) || null,
+      // [14] первая заявка этого человека (Lead ID, дата, по чему совпало), [15] как нашлась в CRM
+      lfRepeat.has(x.id) ? [lfRepeat.get(x.id)[0], LF.leads.find((y) => y.id === lfRepeat.get(x.id)[0])?.d || null, lfRepeat.get(x.id)[1]] : null, lfHow.get(x.id) || null]) },
 };
 
 // --- Выводы Claude: новые раз в ai.everyHours часов (по умолчанию 24) или при ручном запуске, иначе берём прошлые с сайта

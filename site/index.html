@@ -368,6 +368,7 @@ html { background: var(--bg); }
 .lf-i { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; min-width: 120px; }
 .lf-i b { font-size: 22px; font-weight: 600; color: var(--heading); } .lf-i span { font-size: 12px; color: var(--text-2); }
 .lf-i.ok b { color: var(--good); } .lf-i.bad b { color: var(--bad); } .lf-i.mute { opacity: .7; }
+button.lf-i { font: inherit; text-align: left; background: transparent; color: inherit; cursor: pointer; } button.lf-i:hover:not(:disabled) { border-color: var(--sage); } button.lf-i.on { border-color: var(--sage); background: color-mix(in srgb, var(--sage) 12%, transparent); } button.lf-i:disabled { cursor: default; }
 </style>
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
 </head>
@@ -555,7 +556,9 @@ html { background: var(--bg); }
       <p class="lead-txt" id="reconLead">По каждой кампании: сколько лидов насчитал кабинет, сколько заявок реально в лид-формах, сколько из них нашлось в Kommo и сколько потерялось.</p>
       <div class="card" style="margin-bottom:16px"><div class="card-hd"><h3>Путь заявок из лид-форм за период</h3></div>
         <div class="card-bd"><div class="lf-flow" id="lfFlow"></div>
-          <div class="note">Дни — по часовому поясу кабинета Meta. Повторные: тот же телефон или email уже оставлял заявку раньше — в Kommo это обычно одна сделка.</div></div></div>
+          <div class="note">Нажмите на плитку — откроется список этих заявок. Дни — по часовому поясу кабинета Meta. Повторные: тот же телефон (последние 9 цифр) или тот же email уже оставлял заявку раньше — в Kommo это обычно одна сделка.</div>
+          <div class="hidden" id="lfList" style="margin-top:14px"><div class="card-hd" style="padding:0 0 8px"><h3 id="lfListTitle"></h3><div class="sp"></div><button class="btn sm" type="button" onclick="LFSEL=null;renderRecon()">Скрыть ✕</button></div>
+            <div class="tbl-scroll"><table class="bd-table deals" id="lfListTbl"><thead></thead><tbody></tbody></table></div></div></div></div>
       <div class="card" style="margin-bottom:16px">
         <div class="card-bd"><div class="tbl-scroll"><table class="bd-table" id="reconTbl"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
           <div class="note" id="reconNote"></div></div>
@@ -1387,6 +1390,45 @@ $('#pipeDim').addEventListener('change', (e) => { PIPE.dim = e.target.value; PIP
 $('#pipeSel').addEventListener('change', (e) => { PIPE.pipe = Number(e.target.value); PIPE.cell = null; renderPipe(); });
 
 /* =============== 05 сверка =============== */
+let LFSEL = null;
+// Список заявок выбранной плитки «Пути заявок»: кто, откуда, какая сделка в CRM и почему так решено
+function renderLfList(F) {
+  const wrap = $('#lfList'), t = $('#lfListTbl'); if (!wrap) return;
+  wrap.classList.toggle('hidden', !LFSEL);
+  if (!LFSEL) return;
+  const isCrm = (f) => f[4] && ![13, 14].includes(f[11]);
+  const pick = { all: () => true, org: (f) => f[10], ads: (f) => !f[10], crm: (f) => !f[10] && isCrm(f), rep: (f) => !f[10] && !f[4] && f[12],
+    dup: (f) => !f[10] && f[4] && f[11] === 13, test: (f) => !f[10] && f[4] && f[11] === 14, miss: (f) => !f[10] && !f[4] && !f[12] }[LFSEL];
+  const TITLE = { all: 'Все заявки', org: 'Органические заявки', ads: 'Заявки с рекламы', crm: 'Нашлись в CRM', rep: 'Повторные от того же человека', dup: 'В CRM как дубль', test: 'Тестовые', miss: 'Нет в CRM' };
+  const byId = new Map((D.recon?.forms || []).map((f) => [f[5], f]));
+  const dealById = new Map((D.kommo?.leads || []).map((l) => [l[8], l]));
+  const list = F.filter(pick).sort((a, b) => ((b[0] + (b[6] || '')) > (a[0] + (a[6] || '')) ? 1 : -1));
+  $('#lfListTitle').textContent = `${TITLE[LFSEL]} · ${fmt.int(list.length)}`;
+  const kLink = (id) => h('a', { href: `https://${D.kommo.domain}/leads/detail/${id}`, target: '_blank', rel: 'noopener', text: `#${id} ↗` });
+  const why = (f) => {
+    if (f[10]) return 'органическая заявка — форму заполнили не из рекламы';
+    if (f[4] && f[11] === 13) { const dl = dealById.get(f[4]); return `сделка найдена, но в Kommo помечена как дубль — ${dl?.[9] || 'причина отказа / тег «Дубль»'}${dl?.[10] ? ` · этап: ${dl[10]}` : ''}`; }
+    if (f[4] && f[11] === 14) return 'сделка найдена, но тестовая';
+    if (f[4]) return `нашлась в CRM по ${f[15] || 'Lead ID'}`;
+    if (f[14]) return `тот же ${f[14][2]}${f[14][2] === 'телефон' && f[8] ? ` (··${f[8]})` : ''}, что у заявки от ${fmt.date(f[14][1])} (Lead ID …${String(f[14][0]).slice(-5)})`;
+    if (f[13]) return 'тот же телефон или email, что у сделки, которая уже записана на другую заявку этого человека';
+    return f[9]?.length ? 'похожая сделка без Lead ID — проверьте' : 'похожих сделок нет — скорее всего, не дошла до Kommo';
+  };
+  const deal = (f) => {
+    const id = f[4] || f[13] || (f[14] && byId.get(f[14][0])?.[4]);
+    if (id) return kLink(id);
+    if (f[9]?.length) return h('span', {}, ...f[9].flatMap((id, i) => [i ? ', ' : '', kLink(id)]), ' ?');
+    return '—';
+  };
+  t.tHead.textContent = ''; t.tBodies[0].textContent = '';
+  t.tHead.append(h('tr', {}, ['Дата', 'Lead ID', 'Телефон', 'Форма', 'Объявление · аудитория', 'Сделка в CRM', 'Почему так'].map((x) => h('th', { style: 'text-align:left', text: x }))));
+  for (const f of list.slice(0, 300)) t.tBodies[0].append(h('tr', {},
+    h('td', { class: 'l nw', text: fmt.date(f[0]) + (f[6] ? `, ${f[6]}` : '') }), h('td', { class: 'l nw num', text: f[5] }),
+    h('td', { class: 'l nw num', text: f[8] ? `··${f[8]}` : '—' }), h('td', { class: 'l', text: f[7] || '—' }),
+    h('td', { class: 'l', text: [D.ads[f[1]]?.n || f[1], D.adsets[f[2]]?.n].filter(Boolean).join(' · ') || '—' }),
+    h('td', { class: 'l nw' }, deal(f)), h('td', { class: 'why', text: why(f) })));
+  if (!list.length) t.tBodies[0].append(h('tr', {}, h('td', { colspan: 7, style: 'text-align:left;color:var(--text-3)', text: 'Заявок нет' })));
+}
 function renderRecon() {
   const t = $('#reconTbl'); t.tHead.textContent = ''; t.tBodies[0].textContent = ''; t.tFoot.textContent = '';
   const R = D.recon || { access: null, forms: [] };
@@ -1426,10 +1468,16 @@ function renderRecon() {
       test: ads.filter((f) => f[4] && f[11] === 14).length, rep: ads.filter((f) => !f[4] && f[12]).length, miss: ads.filter((f) => !f[4] && !f[12]).length };
     const crmForm = HAS_K() ? D.kommo.leads.filter((l) => l[0] >= S.from && l[0] <= S.to && l[7] === 1 && (!leadCamp(l) || passCamp(leadCamp(l), null, svcLead(l)))).length : null;
     const box = $('#lfFlow'); box.textContent = '';
-    const item = (n, l, cls) => h('div', { class: 'lf-i ' + (cls || '') }, h('b', { class: 'num', text: fmt.int(n) }), h('span', { text: l }));
-    if (R.access) box.append(item(c.all, 'заявок в лид-формах'), item(c.org, 'органика (не с рекламы)', 'mute'), item(c.ads, 'с рекламы'),
-      item(c.crm, 'нашлись в CRM', 'ok'), item(c.rep, 'повторные от того же человека', 'mute'), item(c.dup, 'в CRM как дубль', 'mute'), item(c.test, 'тестовые', 'mute'), item(c.miss, 'нет в CRM', c.miss ? 'bad' : ''),
+    const item = (n, l, cls, key) => {
+      const el = h('button', { type: 'button', class: 'lf-i ' + (cls || '') + (LFSEL === key ? ' on' : ''), title: key ? 'Показать эти заявки' : '' }, h('b', { class: 'num', text: fmt.int(n) }), h('span', { text: l }));
+      if (key) el.addEventListener('click', () => { LFSEL = LFSEL === key ? null : key; renderRecon(); });
+      else el.disabled = true;
+      return el;
+    };
+    if (R.access) box.append(item(c.all, 'заявок в лид-формах', '', 'all'), item(c.org, 'органика (не с рекламы)', 'mute', 'org'), item(c.ads, 'с рекламы', '', 'ads'),
+      item(c.crm, 'нашлись в CRM', 'ok', 'crm'), item(c.rep, 'повторные от того же человека', 'mute', 'rep'), item(c.dup, 'в CRM как дубль', 'mute', 'dup'), item(c.test, 'тестовые', 'mute', 'test'), item(c.miss, 'нет в CRM', c.miss ? 'bad' : '', 'miss'),
       ...(crmForm != null ? [item(crmForm, 'сделок «Meta · лид-форма» в CRM')] : []));
+    renderLfList(F);
   }
   const miss = (R.forms || []).filter((f) => !f[4] && !f[10] && !f[12] && f[0] >= S.from && f[0] <= S.to && (!f[3] || passCamp(f[3]))).sort((a, b) => (a[0] < b[0] ? 1 : -1));
   $('#missCard').classList.toggle('hidden', !R.access);
