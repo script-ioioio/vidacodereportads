@@ -62,23 +62,52 @@ function knownIn(name) {
   return known().find((x) => k.includes(svcKey(x))) || null;
 }
 // первая «смысловая» часть названия: «BTX | ES | VIDEO» → BTX, «PRP video 2» → PRP; дефолтные «Новое объявление…» — пропуск
+const DEFAULT_NAME = /^(новое|новая|new)\b|объявлени|группа объявлений|ad set|^копия/i;
 function firstToken(name) {
   const n = String(name || '').trim();
-  if (!n || /^(новое|новая|new)\b|объявлени|группа объявлений|ad set|^копия/i.test(n)) return null;
+  if (!n || DEFAULT_NAME.test(n)) return null;
   const parts = n.includes(N.separator) ? n.split(N.separator) : n.split(/[\s_\-–—]+/);
   const t = parts.map((x) => x.trim()).find((x) => x && !NOT_SVC.test(x) && !ign.some((r) => r.test(x)));
   return t ? t.toUpperCase() : null;
 }
-// сначала собираем услуги из креативов кампаний-контейнеров — они становятся «известными» и для остальных кампаний
+const ownSvc = (c) => new Set(String(c?.svc || '').split(' · ').map(svcKey));
+// Части структурированного названия креатива («NAD+ | ES | VIDEO», «IV DRIPS | MYERS | ES»):
+// без языка, формата, цели, площадки, бюджета, номера/даты и без услуги самой кампании
+function svcParts(name, camp) {
+  const n = String(name || '').trim();
+  if (!n || DEFAULT_NAME.test(n) || !n.includes(N.separator)) return [];
+  const own = ownSvc(camp);
+  return n.split(N.separator).map((x) => x.trim()).filter((x) => x
+    && !NOT_SVC.test(x) && !ign.some((r) => r.test(x)) && !goals.some((g) => g.re.test(x))
+    && !reP.test(x) && !reB.test(x) && !reD.test(x) && !(reA && reA.test(x))
+    && !CONTAINER.test(x) && !own.has(svcKey(x))).map((x) => x.toUpperCase());
+}
+// известная услуга в названии, кроме услуги самой кампании («IV DRIPS | MYERS» в кампании IV DRIPS → MYERS)
+function knownOther(name, camp) {
+  const br = String(name || '').match(/\[([^\]]{2,60})\]/);
+  if (br) return br[1].trim();
+  const k = svcKey(name), own = ownSvc(camp);
+  return known().filter((x) => !own.has(svcKey(x))).find((x) => k.includes(svcKey(x))) || null;
+}
+// 1-й проход: каждая услуга/протокол из названий креативов во ВСЕХ кампаниях становится «известной»
 for (const a of Object.values(meta.ads)) {
-  if (isContainer(meta.campaigns[a.c])) { const t = knownIn(a.n) || firstToken(a.n); if (t) SVC_KNOWN.add(t); }
+  const camp = meta.campaigns[a.c], p = svcParts(a.n, camp);
+  if (p.length) SVC_KNOWN.add(p[0]);
+  else if (isContainer(camp)) { const t = knownIn(a.n) || firstToken(a.n); if (t) SVC_KNOWN.add(t); }
+}
+// Услуга креатива: известная услуга из его частей → первая смысловая часть → известная услуга в тексте названия
+// → (кампании-контейнеры) первое слово → группа → кампания
+function adSvc(name, camp) {
+  const p = svcParts(name, camp), own = ownSvc(camp);
+  return p.find((x) => SVC_KNOWN.has(x) && !own.has(svcKey(x))) || p[0] || knownOther(name, camp)
+    || (isContainer(camp) && !DEFAULT_NAME.test(String(name || '')) ? firstToken(name) : null);
 }
 const svcOf = (name, container) => knownIn(name) || (container ? firstToken(name) : null);
 // группы обычно названы по аудитории («ALL - без интересов») — в них услугу берём, только если она известна или в [скобках]
-for (const a of Object.values(meta.adsets)) a.svc = svcOf(a.n, false) || meta.campaigns[a.c]?.svc || N.noService;
+for (const a of Object.values(meta.adsets)) a.svc = knownOther(a.n, meta.campaigns[a.c]) || meta.campaigns[a.c]?.svc || N.noService;
 for (const a of Object.values(meta.ads)) {
-  const cont = isContainer(meta.campaigns[a.c]);
-  a.svc = svcOf(a.n, cont) || meta.adsets[a.as]?.svc || meta.campaigns[a.c]?.svc || N.noService;
+  const camp = meta.campaigns[a.c];
+  a.svc = adSvc(a.n, camp) || meta.adsets[a.as]?.svc || camp?.svc || N.noService;
 }
 for (const [cid, c] of Object.entries(meta.campaigns)) {
   const s = [...new Set(Object.values(meta.ads).filter((a) => a.c === cid).map((a) => a.svc))];
@@ -134,7 +163,8 @@ const stageOf = (l) => {
     // объявление без статистики в периоде, но с заявками — добавляем по полному списку кабинета
     for (const x of LFm.leads) {
       const ix = (meta.adIndex || {})[x.ad];
-      if (!meta.ads[x.ad] && ix && meta.campaigns[ix[1]]) meta.ads[x.ad] = { n: ix[2] || `Объявление ${x.ad}`, as: meta.adsets[ix[0]] ? ix[0] : null, c: ix[1], tpl: [], s: 'ACTIVE', svc: meta.adsets[ix[0]]?.svc || meta.campaigns[ix[1]]?.svc };
+      if (!meta.ads[x.ad] && ix && meta.campaigns[ix[1]]) meta.ads[x.ad] = { n: ix[2] || `Объявление ${x.ad}`, as: meta.adsets[ix[0]] ? ix[0] : null, c: ix[1], tpl: [], s: 'ACTIVE', svc: adSvc(ix[2], meta.campaigns[ix[1]]) || meta.adsets[ix[0]]?.svc || meta.campaigns[ix[1]]?.svc };
+      { const c = meta.campaigns[meta.ads[x.ad]?.c]; const sv = meta.ads[x.ad]?.svc; if (c && sv && !c.svcs.includes(sv)) c.svcs.push(sv); }
     }
     const cnt = new Map(), adsWithLf = new Set();
     for (const x of LFm.leads) { if (x.organic || !meta.ads[x.ad]) continue; const k = `${x.ad}|${x.d}`; cnt.set(k, (cnt.get(k) || 0) + 1); adsWithLf.add(x.ad); }
@@ -450,7 +480,7 @@ if (kommo.enabled) {
     // путь по воронке: «Новые заявки → Обработка заявки (3 дек) → Отказ (5 дек)»
     const path = l.path?.length ? [l.path[0][1] || null, ...l.path.map((m) => `${m[2]} (${m[0].slice(8, 10)}.${m[0].slice(5, 7)})`)].filter(Boolean).join(' → ') : '';
     leads.push([l.d, ad, adset, campaign, stageOf(l), l.price, l.contact || null, ch, l.id, why, l.statusName || '', verify, l.status, path + (l.qualWhy ? ` · ✓ квал: ${l.qualWhy}` : ''), (l.everBooked || stageOf(l) === 2) ? 1 : 0,
-      null, ['wa', 'ig', 'fb', 'tg'].includes(l.origin) ? 1 : 0]); // [15] исходная сделка дубля, [16] пришла чатом
+      null, ['wa', 'ig', 'fb', 'tg'].includes(l.origin) ? 1 : 0, l.lang ? String(l.lang).toLowerCase() : null]); // [17] язык из названия сделки // [15] исходная сделка дубля, [16] пришла чатом
   }
   { // диагностика шаблонов без текстов клиентов (логи Actions могут быть публичными)
     const inRange = kommo.leads.filter((l) => l.d >= meta.range.since && l.d <= meta.range.until);
@@ -495,7 +525,7 @@ function lfCandidates(x) {
 const leadCh = new Map(leads.map((x) => [x[8], x[7]]));
 // Дубль → какую сделку он дублирует: другая сделка того же контакта / телефона / email, не дубль, самая ранняя
 {
-  const kById = new Map(kommo.leads.map((l) => [l.id, l]));
+  const kById = new Map((kommo.leads || []).map((l) => [l.id, l]));
   const keyOf = new Map(kommo.leads.map((l) => [l.id, dealKeys(l)]));
   const orig = new Map();
   for (const x of leads) {
@@ -510,7 +540,14 @@ const leadCh = new Map(leads.map((x) => [x[8], x[7]]));
     orig.set(l.id, [o.id, how, o.statusName || '', o.d]);
   }
   for (const x of leads) if (orig.has(x[8])) x[15] = orig.get(x[8]);
-  console.log(`🔁 Дубли: ${leads.filter((x) => x[7] === 13).length}, у ${orig.size} найдена исходная сделка`);
+  {
+  // выручка: продажи (пришли в клинику) и поле «Бюджет»
+  const sales = leads.filter((x) => x[4] === 2), meta = sales.filter((x) => [1, 2, 3, 4].includes(x[7]));
+  const sum = (arr) => arr.reduce((t, x) => t + (x[5] || 0), 0);
+  console.log(`💰 Продажи (пришли в клинику): всего ${sales.length}, выручка ${sum(sales)} · с рекламы Meta ${meta.length}, с бюджетом ${meta.filter((x) => x[5] > 0).length}, выручка ${sum(meta)}`);
+  for (const x of sales.slice(0, 25)) console.log(`   #${x[8]} · ${x[0]} · «${x[10]}» · бюджет ${x[5] || 0} · канал ${x[7]}`);
+}
+console.log(`🔁 Дубли: ${leads.filter((x) => x[7] === 13).length}, у ${orig.size} найдена исходная сделка`);
 }
 const data = {
   v: 1,

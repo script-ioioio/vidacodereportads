@@ -157,6 +157,17 @@ section.block { margin-bottom: 56px; }
 .bd-name { display: flex; align-items: center; gap: 10px; max-width: 260px; }
 .bd-name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bd-table th, .bd-table td { padding: 10px 8px; }
+.pt td, .pt th { cursor: default; }
+.pt tr > :first-child { text-align: left; position: sticky; left: 0; background: var(--surface); z-index: 1; color: var(--text-3); font-weight: 500; }
+.pt .ch td { text-align: center; color: var(--text-3); }
+.pt .prod th { color: var(--text); font-weight: 600; font-size: 13px; text-align: right; }
+.pt .tot { font-weight: 600; }
+.pt .per td.pc { text-align: left; white-space: normal; }
+.pt .per .pcw { width: 0; min-width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.pt .per .pcw input[type=date] { margin-left: 0; }
+.pt .per .sel { height: 32px; font-size: 13px; }
+.pt .per input[type=date] { height: 32px; border-radius: 99px; border: 1px solid var(--line-2); background: var(--surface); color: var(--text); padding: 0 10px; font: inherit; font-size: 13px; margin-left: 6px; }
+.pt small { color: var(--text-3); font-weight: 400; }
 .bd-table td.dimc, .bd-table th.dimc { text-align: left; position: sticky; left: 0; background: var(--surface); z-index: 1; }
 .bd-table tbody tr:hover td.dimc { background: var(--surface-2); }
 .bd-table tbody tr.sel td.dimc { background: color-mix(in srgb, var(--sage) 16%, var(--surface)); }
@@ -567,6 +578,17 @@ button.lf-i { font: inherit; text-align: left; background: transparent; color: i
         <div class="card-hd"><h3>Заявки из лид-форм, которых нет в CRM</h3><div class="sp"></div><span class="note" style="margin:0" id="missCount"></span></div>
         <div class="card-hd" style="padding-top:0"><span class="note" style="margin:0">Заявка есть в лид-форме Meta, но в Kommo не найдена ни по Lead ID, ни по телефону. Частые причины: новая форма не подключена в Zapier (заявки не уходят в Kommo); сделка создана без поля «Lead ID» и без телефона в контакте; заявка лежит в «Неразобранном». Найти в Kommo: поиск по последним цифрам телефона или по Lead ID.</span></div>
         <div class="card-bd"><div class="tbl-scroll" style="max-height:420px;overflow:auto"><table class="bd-table deals" id="missTbl"><thead></thead><tbody></tbody></table></div></div>
+      </div>
+    </section>
+
+    <section class="block" id="ptBlock">
+      <div class="eyebrow">08 / Продукты и языки</div>
+      <h2 class="sec">Сводка по продуктам</h2>
+      <p class="lead-txt">Каждая колонка — продукт (услуга из названия креатива) × язык. Период выбирается прямо в строке «Период» и не зависит от фильтров сверху.</p>
+      <div class="card">
+        <div class="card-hd"><h3>MetaAds · продукт × язык</h3><div class="sp"></div><button class="btn sm" type="button" id="ptCopy">Скопировать для Google Таблиц</button></div>
+        <div class="card-bd"><div class="tbl-scroll"><table class="bd-table pt" id="ptTbl"><tbody></tbody></table></div>
+          <div class="note" id="ptNote"></div></div>
       </div>
     </section>
 
@@ -1606,10 +1628,112 @@ function update() {
       (prev ? ` · сравнение с ${fmt.date(pf)} — ${fmt.date(pt)}` : '') +
       (filtersOn() ? ` · фильтр: ${[S.svc !== 'all' ? S.svc : null, S.goal !== 'all' ? goalLabel(S.goal) : null].filter(Boolean).join(', ')}` : '');
     $('#resetBtn').classList.toggle('hidden', !filtersOn());
-    renderKpis(r.tot, prev); renderDim(r); renderCharts(r); renderTree(r); renderSources(); renderPipe(); renderRecon(); renderDev();
+    renderKpis(r.tot, prev); renderDim(r); renderCharts(r); renderTree(r); renderSources(); renderPipe(); renderRecon(); renderDev(); renderPT();
     $('#dash').classList.remove('loading');
   });
 }
+
+/* =============== 08 продукты × языки =============== */
+const PT = { preset: 'global', from: null, to: null };
+const LANG_ORDER = ['es', 'ru', 'en', 'ca'];
+const LANG_TOK = [['es', /^(ES|ESP|SPA|SPANISH|ESPAÑOL|ESPANOL|ИСП)$/], ['en', /^(EN|ENG|ENGLISH|UK|АНГЛ)$/], ['ru', /^(RU|RUS|RUSSIAN|РУС)$/], ['ca', /^(CA|CAT|CATALAN|CATALÀ)$/]];
+const LANG_LOC = [['es', /spanish|español|espanol/i], ['en', /english/i], ['ru', /russian|рус/i], ['ca', /catal/i]];
+const langSort = (set) => [...set].sort((a, b) => LANG_ORDER.indexOf(a) - LANG_ORDER.indexOf(b)).join('+');
+function langsInName(n) {
+  const out = new Set();
+  for (const t of String(n || '').toUpperCase().split(/[^A-ZА-ЯÑÀ]+/)) for (const [k, re] of LANG_TOK) if (re.test(t)) out.add(k);
+  return out;
+}
+const LANG_CACHE = new Map();
+function langAdset(id) {
+  const as = D.adsets[id]; if (!as) return '';
+  let s = langsInName(as.n);
+  if (!s.size) { const loc = (as.tg || []).find((x) => x[0] === 'Языки')?.[1] || ''; s = new Set(LANG_LOC.filter(([, re]) => re.test(loc)).map(([k]) => k)); }
+  return langSort(s);
+}
+function langAd(id) {
+  if (LANG_CACHE.has(id)) return LANG_CACHE.get(id);
+  const a = D.ads[id]; const s = langsInName(a?.n);
+  const v = s.size ? langSort(s) : langAdset(a?.as);
+  LANG_CACHE.set(id, v); return v;
+}
+function langLead(l) {
+  if (l[1] && D.ads[l[1]]) { const v = langAd(l[1]); if (v) return v; }
+  if (l[2] && D.adsets[l[2]]) { const v = langAdset(l[2]); if (v) return v; }
+  return l[17] ? langSort(langsInName(l[17])) : '';
+}
+function ptRange() {
+  if (PT.preset === 'global') return [S.from, S.to];
+  if (PT.preset === 'custom') return [PT.from || S.from, PT.to || S.to];
+  return presetRange(PT.preset);
+}
+function ptCompute(from, to) {
+  const cols = new Map(), col = (svc, lang) => { const k = `${svc}\u0000${lang}`; if (!cols.has(k)) cols.set(k, { svc, lang, m: z(), buyers: new Set() }); return cols.get(k); };
+  const tot = { svc: 'Итого', lang: '', m: z(), buyers: new Set() };
+  for (const r of D.rows) {
+    if (r[0] < from || r[0] > to) continue;
+    const a = D.ads[r[1]]; if (!a) continue;
+    addM(col(svcAd(r[1]) || 'Без услуги', langAd(r[1])).m, r, 2, a.c); addM(tot.m, r, 2, a.c);
+  }
+  const salesByContact = new Map();
+  if (HAS_K()) {
+    for (const l of D.kommo.leads) if (l[4] === 2 && l[6] && !EXCLUDED_CH.has(l[7])) salesByContact.set(l[6], (salesByContact.get(l[6]) || 0) + 1);
+    for (const l of D.kommo.leads) {
+      if (l[0] < from || l[0] > to || !isMetaLead(l)) continue;
+      const c = col(svcLead(l) || 'Без услуги', langLead(l));
+      for (const x of [c, tot]) { addK(x.m, l); if (l[4] === 2 && l[6]) x.buyers.add(l[6]); }
+    }
+  }
+  const ret = (x) => [...x.buyers].filter((c) => (salesByContact.get(c) || 0) >= 2).length;
+  const list = [...cols.values()].filter((x) => x.m.spend > 0 || x.m.kl > 0)
+    .sort((a, b) => (a.svc === 'Без услуги') - (b.svc === 'Без услуги') || a.svc.localeCompare(b.svc, 'ru', { numeric: true })
+      || (a.lang === '') - (b.lang === '') || LANG_ORDER.indexOf(a.lang.split('+')[0]) - LANG_ORDER.indexOf(b.lang.split('+')[0]) || a.lang.localeCompare(b.lang));
+  return { list, tot, ret };
+}
+let PT_LAST = null;
+function renderPT() {
+  const tb = $('#ptTbl tbody'); tb.textContent = '';
+  const [from, to] = ptRange(), crm = HAS_K();
+  const { list, tot, ret } = ptCompute(from, to), all = [...list, tot];
+  const n = all.length;
+  const lbl = (x) => x === tot ? 'Итого' : `${x.svc}${x.lang ? ' ' + x.lang : ''}`;
+  const rowsDef = [
+    ['Бюджет', (x) => fmt.money(x.m.spend), (x) => Math.round(x.m.spend * 100) / 100],
+    ['Клики / Взаимодействия', (x) => `${fmt.int(x.m.link)}${x.m.conv ? ' / ' + fmt.int(x.m.conv) : ''}`, (x) => `${x.m.link}${x.m.conv ? ' / ' + x.m.conv : ''}`],
+    ['Заявки', (x) => fmt.int(crm ? x.m.kl : x.m.lead + x.m.conv + x.m.sl), (x) => crm ? x.m.kl : x.m.lead + x.m.conv + x.m.sl],
+    ['Записаны', (x) => crm ? fmt.int(x.m.kb) : '—', (x) => crm ? x.m.kb : ''],
+    ['Купили', (x) => crm ? fmt.int(x.m.kw) : '—', (x) => crm ? x.m.kw : ''],
+    ['Вернулись', (x) => crm ? fmt.int(ret(x)) : '—', (x) => crm ? ret(x) : ''],
+  ];
+  tb.append(h('tr', { class: 'ch' }, h('td', { text: 'Канал' }), h('td', { colspan: n, text: 'MetaAds' })));
+  tb.append(h('tr', { class: 'prod' }, h('td', { text: 'Продукт' }), ...all.map((x) => h('th', { class: x === tot ? 'tot' : '', text: lbl(x) }))));
+  // период — прямо в строке
+  const sel = h('select', { class: 'sel', 'aria-label': 'Период сводки' });
+  for (const [v, t] of [['global', `Как сверху (${fmt.date(S.from)} — ${fmt.date(S.to)})`], ...PRESETS.map(([p, l]) => [String(p), l]), ['custom', 'Свой период…']]) sel.append(h('option', { value: v, text: t }));
+  sel.value = String(PT.preset);
+  const fi = h('input', { type: 'date', value: from, min: D.range.since, max: D.range.until, 'aria-label': 'С' });
+  const ti = h('input', { type: 'date', value: to, min: D.range.since, max: D.range.until, 'aria-label': 'По' });
+  const custom = h('span', { class: PT.preset === 'custom' ? '' : 'hidden', style: 'display:inline-flex;gap:6px' }, fi, ti);
+  sel.addEventListener('change', () => { const v = sel.value; PT.preset = ['global', 'custom', 'all', 'today', 'yesterday', 'month', 'lastmonth'].includes(v) ? v : Number(v); if (v === 'custom') { PT.from = from; PT.to = to; } renderPT(); });
+  const onDate = () => { let f = fi.value || D.range.since, t = ti.value || D.range.until; if (f > t) [f, t] = [t, f]; PT.from = f; PT.to = t; renderPT(); };
+  fi.addEventListener('change', onDate); ti.addEventListener('change', onDate);
+  tb.append(h('tr', { class: 'per' }, h('td', { text: 'Период' }), h('td', { class: 'pc', colspan: n }, h('div', { class: 'pcw' }, sel, custom, h('small', { style: 'margin-left:4px', text: `${fmt.date(from)} — ${fmt.date(to)}` })))));
+  for (const [name, f] of rowsDef) tb.append(h('tr', {}, h('td', { text: name }), ...all.map((x) => h('td', { class: 'num' + (x === tot ? ' tot' : ''), text: f(x) }))));
+  if (!list.length) tb.append(h('tr', {}, h('td', { colspan: n + 1, class: 'empty', text: 'Нет данных за выбранный период' })));
+  $('#ptNote').textContent = 'Продукт — услуга из названия креатива (иначе группы, иначе кампании). Язык — из названия креатива или группы («ES», «ENG», «RU»), иначе из языков таргетинга группы; «es+en» — креатив на несколько языков. '
+    + 'Клики / Взаимодействия: клики по ссылке / начатые переписки. Заявки — лиды CRM с рекламы Meta (форма, сайт, переписки, тег META вручную). Записаны — были на этапе «Записан в клинику» или дальше. Купили — дошли до «Пришёл в клинику». '
+    + 'Вернулись — из купивших: у клиента есть ещё хотя бы одна продажа в Kommo за загруженный период (любой канал).' + (crm ? '' : ' Kommo не подключён — CRM-строки пустые.');
+  PT_LAST = { all, rowsDef, lbl, from, to };
+}
+$('#ptCopy').addEventListener('click', async () => {
+  if (!PT_LAST) return;
+  const { all, rowsDef, lbl, from, to } = PT_LAST;
+  const lines = [['Канал', 'MetaAds', ...Array(all.length - 1).fill('')], ['Продукт', ...all.map(lbl)], ['Период', ...all.map(() => `${from} — ${to}`)],
+    ...rowsDef.map(([name, , raw]) => [name, ...all.map((x) => String(raw(x)).replace('.', ','))])];
+  const tsv = lines.map((r) => r.join('\t')).join('\n');
+  try { await navigator.clipboard.writeText(tsv); $('#ptCopy').textContent = 'Скопировано ✓'; } catch { $('#ptCopy').textContent = 'Не удалось скопировать'; }
+  setTimeout(() => { $('#ptCopy').textContent = 'Скопировать для Google Таблиц'; }, 2000);
+});
 
 /* =============== 07 устройства и места конверсии =============== */
 const PLACE = { 1: 'Лид-форма Meta', 2: 'WhatsApp', 3: 'Instagram Direct', 4: 'Messenger / прочее' };
