@@ -93,7 +93,24 @@
       "CONVERSIONS": "SALES"
     },
     "audience": "^(OPEN|BROAD|ШИРОКАЯ|LAL.*|LOOKALIKE.*|INTERESTS?.*|RETARGET.*|RT|ADV\\+?|ADVANTAGE\\+? AUDIENCE)$",
-    "services": []
+    "services": [],
+    "serviceAliases": {
+      "_comment": "Синонимы услуг: слева как может называться в креативе/кампании/сделке, справа — как показывать. Регистр, пробелы, _ и - не важны.",
+      "IV_NAD": "NAD+",
+      "IV NAD": "NAD+",
+      "IVNAD": "NAD+",
+      "NAD": "NAD+"
+    },
+    "notProducts": [
+      "GIVEAWAY",
+      "VIDEO CLINIC",
+      "VIDEO",
+      "SUBSCRIBERS",
+      "FOLLOWERS",
+      "PROFILE",
+      "BRAND",
+      "AWARENESS"
+    ]
   },
   "kommo": {
     "pipelineIds": [],

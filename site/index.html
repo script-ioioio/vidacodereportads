@@ -157,17 +157,32 @@ section.block { margin-bottom: 56px; }
 .bd-name { display: flex; align-items: center; gap: 10px; max-width: 260px; }
 .bd-name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bd-table th, .bd-table td { padding: 10px 8px; }
-.pt td, .pt th { cursor: default; }
-.pt tr > :first-child { text-align: left; position: sticky; left: 0; background: var(--surface); z-index: 1; color: var(--text-3); font-weight: 500; }
-.pt .ch td { text-align: center; color: var(--text-3); }
-.pt .prod th { color: var(--text); font-weight: 600; font-size: 13px; text-align: right; }
-.pt .tot { font-weight: 600; }
-.pt .per td.pc { text-align: left; white-space: normal; }
-.pt .per .pcw { width: 0; min-width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.pt .per .pcw input[type=date] { margin-left: 0; }
-.pt .per .sel { height: 32px; font-size: 13px; }
-.pt .per input[type=date] { height: 32px; border-radius: 99px; border: 1px solid var(--line-2); background: var(--surface); color: var(--text); padding: 0 10px; font: inherit; font-size: 13px; margin-left: 6px; }
-.pt small { color: var(--text-3); font-weight: 400; }
+.pt { border-collapse: separate; border-spacing: 0; }
+.pt td, .pt th { cursor: default; padding: 10px 14px; min-width: 76px; }
+.pt .lbl { text-align: left; position: sticky; left: 0; z-index: 2; background: var(--surface); color: var(--text-2); font-weight: 500; width: 1%; min-width: 190px; border-right: 1px solid var(--line-2); }
+.pt thead th { border-bottom: 0; }
+.pt .ch th { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); font-weight: 500; padding-top: 4px; padding-bottom: 4px; }
+.pt .ch .chv { text-align: left; }
+.pt .prod th { padding-bottom: 2px; }
+.pt .prod .gp { text-align: left; color: var(--text); font-weight: 600; font-size: 14px; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+.pt .prod .gp.tail { color: var(--text-3); font-weight: 500; }
+.pt .lang th { font-size: 11px; letter-spacing: .06em; color: var(--text-3); font-weight: 500; padding-top: 2px; border-bottom: 1px solid var(--line-2); }
+.pt .lang th.lbl { text-transform: none; letter-spacing: 0; font-size: 12px; }
+.pt .gs { border-left: 1px solid var(--line-2); }
+.pt .g1 { background: color-mix(in srgb, var(--text) 3.5%, transparent); }
+.pt .sub { color: var(--text-2); font-weight: 600; background-image: linear-gradient(color-mix(in srgb, var(--text) 4%, transparent), color-mix(in srgb, var(--text) 4%, transparent)); }
+.pt .totc { font-weight: 700; color: var(--text); background: color-mix(in srgb, var(--text) 7%, transparent); text-align: right; vertical-align: bottom; }
+.pt td.z { color: color-mix(in srgb, var(--text-3) 55%, transparent); font-weight: 400; }
+.pt tbody tr:hover td:not(.lbl) { background-color: color-mix(in srgb, var(--text) 6%, transparent); }
+.pt tbody tr:hover td.lbl { color: var(--text); }
+.pt .per td { vertical-align: top; border-bottom: 1px solid var(--line-2); }
+.pt .per .lbl { white-space: normal; }
+.pt .pcw { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; width: 190px; }
+.pt .pcw .sel { height: 32px; font-size: 13px; width: 100%; }
+.pt .pcw .dates { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 6px 8px; color: var(--text-3); font-size: 12px; }
+.pt .pcw input[type=date] { width: 100%; min-width: 0; height: 30px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--surface); color: var(--text); padding: 0 6px; font: inherit; font-size: 12px; }
+.pt .perv { text-align: left; vertical-align: middle !important; }
+.pt .pill { display: inline-block; padding: 6px 12px; border-radius: 99px; background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--text-2); font-size: 12px; }
 .bd-table td.dimc, .bd-table th.dimc { text-align: left; position: sticky; left: 0; background: var(--surface); z-index: 1; }
 .bd-table tbody tr:hover td.dimc { background: var(--surface-2); }
 .bd-table tbody tr.sel td.dimc { background: color-mix(in srgb, var(--sage) 16%, var(--surface)); }
@@ -1667,9 +1682,12 @@ function ptRange() {
   if (PT.preset === 'custom') return [PT.from || S.from, PT.to || S.to];
   return presetRange(PT.preset);
 }
+// продукты в конце списка: «Без услуги» и не-продукты из config.naming.notProducts (GIVEAWAY, VIDEO CLINIC…)
+const ptTail = (svc) => svc === 'Без услуги' || svc === (D?.naming?.noService || 'Без услуги') ? 2 : (D?.naming?.notProducts || []).some((x) => String(x).toUpperCase() === String(svc).toUpperCase()) ? 1 : 0;
+const langRank = (l) => (l === '' ? 99 : l.includes('+') ? 50 + LANG_ORDER.indexOf(l.split('+')[0]) : LANG_ORDER.indexOf(l) < 0 ? 40 : LANG_ORDER.indexOf(l));
 function ptCompute(from, to) {
   const cols = new Map(), col = (svc, lang) => { const k = `${svc}\u0000${lang}`; if (!cols.has(k)) cols.set(k, { svc, lang, m: z(), buyers: new Set() }); return cols.get(k); };
-  const tot = { svc: 'Итого', lang: '', m: z(), buyers: new Set() };
+  const tot = { svc: 'Итого', lang: '', m: z(), buyers: new Set(), tot: 1 };
   for (const r of D.rows) {
     if (r[0] < from || r[0] > to) continue;
     const a = D.ads[r[1]]; if (!a) continue;
@@ -1685,53 +1703,70 @@ function ptCompute(from, to) {
     }
   }
   const ret = (x) => [...x.buyers].filter((c) => (salesByContact.get(c) || 0) >= 2).length;
-  const list = [...cols.values()].filter((x) => x.m.spend > 0 || x.m.kl > 0)
-    .sort((a, b) => (a.svc === 'Без услуги') - (b.svc === 'Без услуги') || a.svc.localeCompare(b.svc, 'ru', { numeric: true })
-      || (a.lang === '') - (b.lang === '') || LANG_ORDER.indexOf(a.lang.split('+')[0]) - LANG_ORDER.indexOf(b.lang.split('+')[0]) || a.lang.localeCompare(b.lang));
-  return { list, tot, ret };
+  // группы по продукту: колонки языков + «всего по продукту», если языков больше одного
+  const byP = new Map();
+  for (const x of cols.values()) if (x.m.spend > 0 || x.m.kl > 0) { if (!byP.has(x.svc)) byP.set(x.svc, []); byP.get(x.svc).push(x); }
+  const groups = [...byP.entries()].map(([svc, items]) => {
+    items.sort((a, b) => langRank(a.lang) - langRank(b.lang) || a.lang.localeCompare(b.lang));
+    let sub = null;
+    if (items.length > 1) { sub = { svc, lang: 'всего', m: z(), buyers: new Set(), sub: 1 }; for (const x of items) { for (const k in x.m) if (typeof x.m[k] === 'number') sub.m[k] += x.m[k]; x.buyers.forEach((b) => sub.buyers.add(b)); } }
+    return { svc, items: sub ? [...items, sub] : items, spend: items.reduce((t, x) => t + x.m.spend, 0) };
+  }).sort((a, b) => ptTail(a.svc) - ptTail(b.svc) || a.svc.localeCompare(b.svc, 'ru', { numeric: true }));
+  return { groups, tot, ret };
 }
 let PT_LAST = null;
 function renderPT() {
-  const tb = $('#ptTbl tbody'); tb.textContent = '';
+  const tbl = $('#ptTbl'); tbl.textContent = '';
   const [from, to] = ptRange(), crm = HAS_K();
-  const { list, tot, ret } = ptCompute(from, to), all = [...list, tot];
-  const n = all.length;
-  const lbl = (x) => x === tot ? 'Итого' : `${x.svc}${x.lang ? ' ' + x.lang : ''}`;
+  const { groups, tot, ret } = ptCompute(from, to);
+  const cols = groups.flatMap((g, gi) => g.items.map((x, i) => ({ x, gi, first: i === 0 })));
+  const n = cols.length + 1;
+  const leadsOf = (m) => crm ? m.kl : m.lead + m.conv + m.sl;
   const rowsDef = [
-    ['Бюджет', (x) => fmt.money(x.m.spend), (x) => Math.round(x.m.spend * 100) / 100],
-    ['Клики / Взаимодействия', (x) => `${fmt.int(x.m.link)}${x.m.conv ? ' / ' + fmt.int(x.m.conv) : ''}`, (x) => `${x.m.link}${x.m.conv ? ' / ' + x.m.conv : ''}`],
-    ['Заявки', (x) => fmt.int(crm ? x.m.kl : x.m.lead + x.m.conv + x.m.sl), (x) => crm ? x.m.kl : x.m.lead + x.m.conv + x.m.sl],
-    ['Записаны', (x) => crm ? fmt.int(x.m.kb) : '—', (x) => crm ? x.m.kb : ''],
-    ['Купили', (x) => crm ? fmt.int(x.m.kw) : '—', (x) => crm ? x.m.kw : ''],
-    ['Вернулись', (x) => crm ? fmt.int(ret(x)) : '—', (x) => crm ? ret(x) : ''],
+    ['Бюджет', (x) => x.m.spend, (v) => fmt.money(v)],
+    ['Клики / Взаимодействия', (x) => [x.m.link, x.m.conv], ([l, c]) => `${fmt.int(l)}${c ? ' / ' + fmt.int(c) : ''}`],
+    ['Заявки', (x) => leadsOf(x.m), fmt.int],
+    ['Записаны', (x) => crm ? x.m.kb : null, fmt.int],
+    ['Купили', (x) => crm ? x.m.kw : null, fmt.int],
+    ['Вернулись', (x) => crm ? ret(x) : null, fmt.int],
   ];
-  tb.append(h('tr', { class: 'ch' }, h('td', { text: 'Канал' }), h('td', { colspan: n, text: 'MetaAds' })));
-  tb.append(h('tr', { class: 'prod' }, h('td', { text: 'Продукт' }), ...all.map((x) => h('th', { class: x === tot ? 'tot' : '', text: lbl(x) }))));
+  const cls = (c, extra = '') => `${extra}${c.first ? ' gs' : ''}${c.gi % 2 ? ' g1' : ''}${c.x.sub ? ' sub' : ''}`.trim();
+  const thead = h('thead'), tb = h('tbody');
+  thead.append(h('tr', { class: 'ch' }, h('th', { class: 'lbl', text: 'Канал' }), h('th', { colspan: n - 1, class: 'chv', text: 'MetaAds' })));
+  thead.append(h('tr', { class: 'prod' }, h('th', { class: 'lbl', text: 'Продукт' }),
+    ...groups.map((g, gi) => h('th', { colspan: g.items.length, class: `gp gs${gi % 2 ? ' g1' : ''}${ptTail(g.svc) ? ' tail' : ''}`, title: g.svc, text: g.svc })),
+    h('th', { class: 'totc gs', rowspan: 2, text: 'Итого' })));
+  thead.append(h('tr', { class: 'lang' }, h('th', { class: 'lbl', text: 'Язык' }),
+    ...cols.map((c) => h('th', { class: cls(c), text: c.x.sub ? 'всего' : (c.x.lang || '—').toUpperCase() }))));
   // период — прямо в строке
   const sel = h('select', { class: 'sel', 'aria-label': 'Период сводки' });
-  for (const [v, t] of [['global', `Как сверху (${fmt.date(S.from)} — ${fmt.date(S.to)})`], ...PRESETS.map(([p, l]) => [String(p), l]), ['custom', 'Свой период…']]) sel.append(h('option', { value: v, text: t }));
+  for (const [v, t] of [['global', 'Как в фильтре сверху'], ...PRESETS.map(([p, l]) => [String(p), l]), ['custom', 'Свой период…']]) sel.append(h('option', { value: v, text: t }));
   sel.value = String(PT.preset);
   const fi = h('input', { type: 'date', value: from, min: D.range.since, max: D.range.until, 'aria-label': 'С' });
   const ti = h('input', { type: 'date', value: to, min: D.range.since, max: D.range.until, 'aria-label': 'По' });
-  const custom = h('span', { class: PT.preset === 'custom' ? '' : 'hidden', style: 'display:inline-flex;gap:6px' }, fi, ti);
   sel.addEventListener('change', () => { const v = sel.value; PT.preset = ['global', 'custom', 'all', 'today', 'yesterday', 'month', 'lastmonth'].includes(v) ? v : Number(v); if (v === 'custom') { PT.from = from; PT.to = to; } renderPT(); });
   const onDate = () => { let f = fi.value || D.range.since, t = ti.value || D.range.until; if (f > t) [f, t] = [t, f]; PT.from = f; PT.to = t; renderPT(); };
   fi.addEventListener('change', onDate); ti.addEventListener('change', onDate);
-  tb.append(h('tr', { class: 'per' }, h('td', { text: 'Период' }), h('td', { class: 'pc', colspan: n }, h('div', { class: 'pcw' }, sel, custom, h('small', { style: 'margin-left:4px', text: `${fmt.date(from)} — ${fmt.date(to)}` })))));
-  for (const [name, f] of rowsDef) tb.append(h('tr', {}, h('td', { text: name }), ...all.map((x) => h('td', { class: 'num' + (x === tot ? ' tot' : ''), text: f(x) }))));
-  if (!list.length) tb.append(h('tr', {}, h('td', { colspan: n + 1, class: 'empty', text: 'Нет данных за выбранный период' })));
-  $('#ptNote').textContent = 'Продукт — услуга из названия креатива (иначе группы, иначе кампании). Язык — из названия креатива или группы («ES», «ENG», «RU»), иначе из языков таргетинга группы; «es+en» — креатив на несколько языков. '
-    + 'Клики / Взаимодействия: клики по ссылке / начатые переписки. Заявки — лиды CRM с рекламы Meta (форма, сайт, переписки, тег META вручную). Записаны — были на этапе «Записан в клинику» или дальше. Купили — дошли до «Пришёл в клинику». '
-    + 'Вернулись — из купивших: у клиента есть ещё хотя бы одна продажа в Kommo за загруженный период (любой канал).' + (crm ? '' : ' Kommo не подключён — CRM-строки пустые.');
-  PT_LAST = { all, rowsDef, lbl, from, to };
+  const ctl = h('div', { class: 'pcw' }, sel, PT.preset === 'custom' ? h('div', { class: 'dates' }, h('span', { text: 'с' }), fi, h('span', { text: 'по' }), ti) : '');
+  tb.append(h('tr', { class: 'per' }, h('td', { class: 'lbl' }, 'Период', ctl), h('td', { colspan: n - 1, class: 'perv' }, h('span', { class: 'pill', text: `${fmt.dateLong(from)} — ${fmt.dateLong(to)} · ${daysBetween(from, to)} ${plural(daysBetween(from, to), 'день', 'дня', 'дней')}` }))));
+  for (const [name, val, f] of rowsDef) {
+    const cell = (x, extra) => { const v = val(x), zero = v == null || v === 0 || (Array.isArray(v) && !v[0] && !v[1]); return h('td', { class: `num ${extra}${zero ? ' z' : ''}`, text: v == null ? '—' : f(v) }); };
+    tb.append(h('tr', {}, h('td', { class: 'lbl', text: name }), ...cols.map((c) => cell(c.x, cls(c))), cell(tot, 'totc gs')));
+  }
+  if (!cols.length) tb.append(h('tr', {}, h('td', { colspan: n, class: 'empty', text: 'Нет данных за выбранный период' })));
+  tbl.append(thead, tb);
+  $('#ptNote').textContent = 'Продукт — услуга из названия креатива (иначе группы, иначе кампании); «всего» — сумма по всем языкам продукта. В конце — «Без услуги» и не-продукты (GIVEAWAY, VIDEO CLINIC и т. п., список в config.json → naming.notProducts). '
+    + 'Язык — из названия креатива или группы (ES, ENG, RU), иначе из языков таргетинга; ES+EN — креатив на несколько языков. Клики / Взаимодействия: клики по ссылке / начатые переписки. '
+    + 'Заявки — лиды CRM с рекламы Meta. Записаны — были на этапе «Записан в клинику» или дальше. Купили — дошли до «Пришёл в клинику». Вернулись — у купившего есть ещё продажа в Kommo за загруженный период.' + (crm ? '' : ' Kommo не подключён — CRM-строки пустые.');
+  PT_LAST = { cols, tot, rowsDef, from, to };
 }
 $('#ptCopy').addEventListener('click', async () => {
   if (!PT_LAST) return;
-  const { all, rowsDef, lbl, from, to } = PT_LAST;
-  const lines = [['Канал', 'MetaAds', ...Array(all.length - 1).fill('')], ['Продукт', ...all.map(lbl)], ['Период', ...all.map(() => `${from} — ${to}`)],
-    ...rowsDef.map(([name, , raw]) => [name, ...all.map((x) => String(raw(x)).replace('.', ','))])];
-  const tsv = lines.map((r) => r.join('\t')).join('\n');
-  try { await navigator.clipboard.writeText(tsv); $('#ptCopy').textContent = 'Скопировано ✓'; } catch { $('#ptCopy').textContent = 'Не удалось скопировать'; }
+  const { cols, tot, rowsDef, from, to } = PT_LAST;
+  const raw = (v) => v == null ? '' : Array.isArray(v) ? `${v[0]}${v[1] ? ' / ' + v[1] : ''}` : String(Math.round(v * 100) / 100).replace('.', ',');
+  const lines = [['Канал', 'MetaAds', ...Array(cols.length).fill('')], ['Продукт', ...cols.map((c) => c.x.svc), 'Итого'], ['Язык', ...cols.map((c) => c.x.sub ? 'всего' : c.x.lang.toUpperCase()), ''],
+    ['Период', ...Array(cols.length + 1).fill(`${from} — ${to}`)], ...rowsDef.map(([name, val]) => [name, ...cols.map((c) => raw(val(c.x))), raw(val(tot))])];
+  try { await navigator.clipboard.writeText(lines.map((r) => r.join('\t')).join('\n')); $('#ptCopy').textContent = 'Скопировано ✓'; } catch { $('#ptCopy').textContent = 'Не удалось скопировать'; }
   setTimeout(() => { $('#ptCopy').textContent = 'Скопировать для Google Таблиц'; }, 2000);
 });
 

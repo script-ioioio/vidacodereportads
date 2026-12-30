@@ -39,6 +39,11 @@ function parseName(name, objective) {
   if (!out.goal) out.goal = N.objectiveFallback[objective] || 'OTHER';
   return out;
 }
+// синонимы услуг: «IV_NAD», «IV NAD», «NAD» → «NAD+» (config.naming.serviceAliases)
+const aliasKey = (x) => String(x || '').toUpperCase().replace(/Ё/g, 'Е').replace(/[^A-ZА-Я0-9+]+/g, '');
+const ALIAS = new Map(Object.entries(N.serviceAliases || {}).filter(([k]) => !k.startsWith('_')).map(([k, v]) => [aliasKey(k), v]));
+const canon = (x) => x == null ? x : String(x).split(' · ').map((p) => ALIAS.get(aliasKey(p)) || p).join(' · ');
+for (const l of kommo.leads || []) { if (l.svc) l.svc = canon(l.svc); if (l.greeting?.service) l.greeting.service = canon(l.greeting.service); }
 for (const c of Object.values(meta.campaigns)) Object.assign(c, parseName(c.n, c.o));
 // «PROMOTION BTX» → услуга BTX (акция по конкретной услуге)
 for (const c of Object.values(meta.campaigns)) c.svc = String(c.svc).split(' · ').map((x) => x.replace(/^(PROMOTIONS?|PROMOS?|PROMOCION(ES)?|АКЦИЯ|АКЦИИ)\s+(?=\S)/i, '').trim()).join(' · ');
@@ -52,6 +57,7 @@ const isContainer = (c) => !!c && String(c.svc).split(' · ').some((x) => CONTAI
 const SVC_KNOWN = new Set([
   ...Object.values(meta.campaigns).flatMap((c) => String(c.svc).split(' · ')).filter((x) => x && x !== N.noService && !CONTAINER.test(x)),
   ...(N.services || []),
+  ...ALIAS.values(),
 ]);
 const svcKey = (x) => ` ${String(x).toUpperCase().replace(/Ё/g, 'Е').replace(/[^A-ZА-Я0-9+]+/g, ' ').trim()} `;
 const known = () => [...SVC_KNOWN].sort((a, b) => b.length - a.length);
@@ -109,6 +115,7 @@ for (const a of Object.values(meta.ads)) {
   const camp = meta.campaigns[a.c];
   a.svc = adSvc(a.n, camp) || meta.adsets[a.as]?.svc || camp?.svc || N.noService;
 }
+for (const x of [...Object.values(meta.campaigns), ...Object.values(meta.adsets), ...Object.values(meta.ads)]) if (x.svc) x.svc = canon(x.svc);
 for (const [cid, c] of Object.entries(meta.campaigns)) {
   const s = [...new Set(Object.values(meta.ads).filter((a) => a.c === cid).map((a) => a.svc))];
   c.svcs = s.length ? s : [c.svc];
@@ -163,7 +170,7 @@ const stageOf = (l) => {
     // объявление без статистики в периоде, но с заявками — добавляем по полному списку кабинета
     for (const x of LFm.leads) {
       const ix = (meta.adIndex || {})[x.ad];
-      if (!meta.ads[x.ad] && ix && meta.campaigns[ix[1]]) meta.ads[x.ad] = { n: ix[2] || `Объявление ${x.ad}`, as: meta.adsets[ix[0]] ? ix[0] : null, c: ix[1], tpl: [], s: 'ACTIVE', svc: adSvc(ix[2], meta.campaigns[ix[1]]) || meta.adsets[ix[0]]?.svc || meta.campaigns[ix[1]]?.svc };
+      if (!meta.ads[x.ad] && ix && meta.campaigns[ix[1]]) meta.ads[x.ad] = { n: ix[2] || `Объявление ${x.ad}`, as: meta.adsets[ix[0]] ? ix[0] : null, c: ix[1], tpl: [], s: 'ACTIVE', svc: canon(adSvc(ix[2], meta.campaigns[ix[1]]) || meta.adsets[ix[0]]?.svc || meta.campaigns[ix[1]]?.svc) };
       { const c = meta.campaigns[meta.ads[x.ad]?.c]; const sv = meta.ads[x.ad]?.svc; if (c && sv && !c.svcs.includes(sv)) c.svcs.push(sv); }
     }
     const cnt = new Map(), adsWithLf = new Set();
@@ -556,6 +563,7 @@ const data = {
   range: meta.range,
   goals: Object.fromEntries([...N.goals.map((g) => [g.key, { l: g.label, r: g.result }]), ['OTHER', { l: 'Другое', r: 'link' }]]),
   campaigns: meta.campaigns,
+  naming: { noService: N.noService, notProducts: N.notProducts || [] },
   adsets: meta.adsets,
   ads: meta.ads,
   rows: meta.rows,
